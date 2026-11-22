@@ -85,6 +85,9 @@ func (a *nativeApp) theme(c *ui.Context) {
 }
 func (a *nativeApp) view(c *ui.Context) {
 	a.theme(c)
+	if a.page != "Agents" {
+		a.pluginTooltipAnchors = nil
+	}
 	t := c.Theme()
 	if c.Vibrancy() {
 		c.Root().Background(ui.Transparent)
@@ -368,12 +371,14 @@ func (a *nativeApp) sessionRow(c *ui.Context, s session, compact bool) {
 }
 func (a *nativeApp) agentsView(c *ui.Context) {
 	t := c.Theme()
+	tips := pluginTooltips{previous: a.pluginTooltipAnchors}
 	ui.Row(c).AlignItems(ui.Center).Gap(12).Margin(0, 0, 14, 0).Children(func() {
 		ui.Text(c, a.t("Your agents")).FontSize(13).FontWeight(600).Grow(1)
 		muted(c, a.t("%d agents", len(a.agents())))
 		refreshLabel := a.t("Refresh plugin list")
 		refresh := ui.Button(c.Key("refresh-plugins"), "").Size(30, 30).Padding(0).Center().Shrink(0).
-			Label(refreshLabel).Tooltip(a.t("Refresh plugins and check for updates")).Disabled(a.busy || a.installingPlugin())
+			Label(refreshLabel).Disabled(a.busy || a.installingPlugin())
+		tips.show(c, refresh, a.t("Refresh plugins and check for updates"))
 		refresh.Children(func() { ui.Icon(c, icons["refresh"]).Size(16, 16) })
 		refresh.OnClick(func() { a.dispatch(map[string]any{"action": "plugin-refresh"}, "Plugin list refreshed.") })
 		installLabel := "Install from GitHub or npm…"
@@ -395,9 +400,11 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 				count++
 			}
 		}
-		ui.Row(c).Gap(12).Padding(16, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+		ui.Row(c.Key("agent-"+id)).Gap(12).Padding(16, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
 			a.agentIcon(c, id, 36)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Tooltip(strings.TrimSpace(agent.Version + "\n" + a.agentText(agent.ID, agent.Description))).Children(func() {
+			description := ui.Column(c).Grow(1).MinWidth(0).Gap(4)
+			tips.show(c, description, strings.TrimSpace(agent.Version+"\n"+a.agentText(agent.ID, agent.Description)))
+			description.Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
 					ui.Text(c, a.agentLabel(id)).FontSize(12).FontWeight(500).SingleLine()
 					source, help := "Bundled", "Included with the app"
@@ -415,7 +422,8 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 					if agent.Source.Spec != "" {
 						details += "\n" + agent.Source.Spec
 					}
-					muted(c, a.t(source)).FontSize(9).FontWeight(500).Padding(1, 5).Background(t.Surface).Radius(4).Shrink(0).Tooltip(details)
+					badge := muted(c, a.t(source)).FontSize(9).FontWeight(500).Padding(1, 5).Background(t.Surface).Radius(4).Shrink(0)
+					tips.show(c, badge, details)
 				})
 				label := "No sessions detected"
 				if agent.Plugin {
@@ -482,6 +490,7 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 		muted(c, a.t("Agents inherit global settings. Override their summary model and appearance individually."))
 	})
 	ui.Button(c, a.t("Manage agent settings")).OnClick(func() { a.page = "Summaries"; a.edit = nil })
+	a.pluginTooltipAnchors = tips.hovered
 }
 func (a *nativeApp) settingsView(c *ui.Context) {
 	t := c.Theme()

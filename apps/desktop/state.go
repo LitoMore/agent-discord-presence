@@ -178,6 +178,7 @@ type nativeApp struct {
 	pluginConfirm                       string
 	pluginIcons                         map[string]ui.ImageSource
 	pluginIconData                      map[string]string
+	pluginTooltipAnchors                map[uint64]tooltipPoint
 	bridge                              *Desktop
 	data                                *snapshot
 	page, scope                         string
