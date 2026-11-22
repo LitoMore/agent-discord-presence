@@ -21,8 +21,9 @@ Local folders are imported explicitly. Globally installed npm packages with a va
 Agents shows whether each plugin came from npm, GitHub, or a local folder.
 Refresh the list to check for updates. npm plugins use the configured registry's
 `latest` tag. GitHub plugins check the same repository and ref used at install
-time. The check displays the available version or changed commit without
-downloading or installing an update. A local folder has no remote update check.
+time. When a GitHub commit is available, click **Update** to install it. Open
+**Setup** and reload the Agent to use the updated copy. Use npm to install
+available npm versions. A local folder has no remote update check.
 
 **Remove integration…** previews changes to the Agent's configuration.
 Custom files are preserved, and changed files require a fresh preview.

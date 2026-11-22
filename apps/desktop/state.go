@@ -172,6 +172,7 @@ type nativeApp struct {
 	pluginSource                        string
 	pluginSourceOpen                    bool
 	pluginSourceLocal                   bool
+	pluginSourceUpdating                bool
 	pluginSourcePreviousJob             string
 	pluginSourceError                   string
 	pluginConfirm                       string
@@ -299,7 +300,7 @@ func (a *nativeApp) execute(request map[string]any, notice string) {
 	a.notice = ""
 	removing := request["action"] == "uninstall" || request["action"] == "uninstall-preview"
 	configuring := request["action"] == "setup" || request["action"] == "integration"
-	pluginInstalling := request["action"] == "plugin-install-start" || request["action"] == "plugin-install-cancel"
+	pluginInstalling := request["action"] == "plugin-install-start" || request["action"] == "plugin-update-start" || request["action"] == "plugin-install-cancel"
 	if configuring {
 		a.setupError = ""
 	}
@@ -330,8 +331,8 @@ func (a *nativeApp) execute(request map[string]any, notice string) {
 					a.pluginSourceError = err.Error()
 				}
 			} else {
-				a.accept(result)
 				a.notice = notice
+				a.accept(result)
 				if request["action"] == "save" || request["action"] == "reset" {
 					a.edit = nil
 				}
@@ -413,6 +414,10 @@ func (a *nativeApp) accept(response *desktopResponse) {
 		return
 	}
 	next := response.Snapshot
+	if update := next.PluginInstall; update != nil && update.Update && update.Phase == "installed" &&
+		(a.data == nil || a.data.PluginInstall == nil || a.data.PluginInstall.ID != update.ID || a.data.PluginInstall.Phase != "installed") {
+		a.notice = "Plugin updated. Open Setup to apply the new version."
+	}
 	if a.pluginSourceOpen && next.PluginInstall != nil && next.PluginInstall.ID != a.pluginSourcePreviousJob && next.PluginInstall.Phase == "installed" {
 		a.pluginSourceOpen, a.pluginSource = false, ""
 	}

@@ -152,6 +152,16 @@ export async function handleDesktopRequest(value: unknown): Promise<DesktopRespo
     if (message.action === 'plugin-install-start') {
       startPluginInstall(message.source); return {ok: true, snapshot: await desktopSnapshot()};
     }
+    if (message.action === 'plugin-update-start') {
+      const plugin = getPlugin(message.agent);
+      if (plugin?.source?.type !== 'github') throw new Error('The plugin is not installed from GitHub.');
+      const available = (await pluginUpdateSnapshot([plugin], false))[plugin.id];
+      if (available?.status !== 'available' || !('commit' in available) || available.commit !== message.commit) {
+        throw new Error('Refresh the plugin list to check for updates.');
+      }
+      startPluginInstall(plugin.source.spec, {commit: available.commit, replacing: {id: plugin.id, root: plugin.root, source: plugin.source}});
+      return {ok: true, snapshot: await desktopSnapshot()};
+    }
     if (message.action === 'plugin-install-cancel') {
       cancelPluginInstall(message.id); return {ok: true, snapshot: await desktopSnapshot()};
     }

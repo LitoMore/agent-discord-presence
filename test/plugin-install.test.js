@@ -130,6 +130,49 @@ test('malformed or incompatible packages never register; network errors retain t
   await assert.rejects(installPluginSource('github:owner/repo'), /Check your network connection/);
 });
 
+test('GitHub updates install the checked commit and keep the existing plugin on failure', async t => {
+  const dir = await fixture(t);
+  const spec = 'github:owner/repo#feature/plugins', target = 'b'.repeat(40);
+  github(pluginArchive());
+  await installPluginSource(spec);
+  await changePlugin('orbit', 'disable');
+  const previous = getPlugin('orbit');
+  const before = await readFile(pluginStatePath(), 'utf8');
+  const settings = '{"agents":{"orbit":{"customPrompt":"My plugin settings"}}}';
+  await writeFile(join(dir, 'config.json'), settings);
+
+  const request = {action: 'plugin-update-start', agent: 'orbit', commit: target};
+  assert.equal((await handleDesktopRequest(request)).ok, false);
+  let archive = pluginArchive({id: 'replacement', version: '1.1.0'});
+  globalThis.fetch = async url => {
+    if (url.startsWith('https://api.github.com/')) return new Response(JSON.stringify([{sha: target}]));
+    assert.equal(url, `https://codeload.github.com/owner/repo/tar.gz/${target}`);
+    return new Response(archive);
+  };
+  assert.equal((await handleDesktopRequest({action: 'plugin-refresh'})).ok, true);
+  assert.equal((await handleDesktopRequest({...request, commit})).ok, false);
+  assert.equal((await handleDesktopRequest(request)).ok, true);
+  const failed = await settled();
+  assert.equal(failed.update, true);
+  assert.equal(failed.phase, 'failed');
+  assert.match(failed.error, /different Agent ID/);
+  assert.equal(await readFile(pluginStatePath(), 'utf8'), before);
+
+  archive = pluginArchive({version: '1.1.0'});
+  assert.equal((await handleDesktopRequest(request)).ok, true);
+  const finished = await settled();
+  assert.equal(finished.phase, 'installed');
+  assert.equal(finished.agent, 'orbit');
+  const updated = getPlugin('orbit');
+  assert.equal(updated.version, '1.1.0');
+  assert.equal(updated.enabled, false);
+  assert.notEqual(updated.root, previous.root);
+  assert.deepEqual(updated.source, {type: 'github', spec, commit: target});
+  assert.equal(await readFile(join(dir, 'config.json'), 'utf8'), settings);
+  assert.equal(JSON.parse(await readFile(join(previous.root, 'adp-plugin.json'), 'utf8')).version, '1.0.0');
+  assert.equal((await handleDesktopRequest({action: 'snapshot'})).snapshot.pluginUpdates.orbit, undefined);
+});
+
 test('archive extraction rejects traversal, links, duplicate paths, truncation and resource overflows', async t => {
   const dir = await fixture(t), signal = new AbortController().signal;
   const malformed = [

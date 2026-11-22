@@ -48,6 +48,8 @@ func TestAgentsShowsPluginSourcesAndUpdates(t *testing.T) {
 				npm.ID:    {Status: "available", Version: "1.2.0"},
 				github.ID: {Status: "available", Commit: strings.Repeat("a", 40)},
 			}
+			var requests []map[string]any
+			a.dispatch = func(request map[string]any, _ string) { requests = append(requests, request) }
 			tt := ui.NewTester(a.view, 760, 1100)
 			for _, label := range []string{"npm", "GitHub", a.t("Local"), a.t("Update available · %s", "1.2.0"), a.t("GitHub ref changed · %s", "aaaaaaa")} {
 				if !tt.HasText(label) {
@@ -55,6 +57,25 @@ func TestAgentsShowsPluginSourcesAndUpdates(t *testing.T) {
 				}
 			}
 			saveTestImage(t, tt, "agents-plugin-sources-"+language+".png")
+			if err := tt.Click(a.t("Update %s", github.Name)); err != nil {
+				t.Fatal(err)
+			}
+			if len(requests) != 1 || requests[0]["action"] != "plugin-update-start" || requests[0]["agent"] != github.ID || requests[0]["commit"] != strings.Repeat("a", 40) {
+				t.Fatalf("update request: %#v", requests)
+			}
+			a.data.PluginInstall = &pluginInstallState{ID: "update-one", Spec: github.Source.Spec, Phase: "downloading", Update: true}
+			tt.Frame()
+			if !tt.HasText(a.t("Update an Agent plugin")) || !tt.HasText(a.t("Cancel update")) || tt.HasText(a.t("Plugin source")) {
+				t.Fatal("GitHub update must show progress for its existing source")
+			}
+			next := *a.data
+			next.PluginInstall = &pluginInstallState{ID: "update-one", Phase: "installed", Agent: github.ID, Update: true}
+			next.PluginUpdates = nil
+			a.accept(&desktopResponse{Snapshot: &next})
+			tt.Frame()
+			if a.pluginSourceOpen || !tt.HasText(a.t("Plugin updated. Open Setup to apply the new version.")) {
+				t.Fatal("the completed update must close the dialog and show a notice")
+			}
 		})
 	}
 }

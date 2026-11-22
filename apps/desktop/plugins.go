@@ -20,6 +20,7 @@ type pluginUpdate struct{ Status, Version, Commit string }
 type pluginInstallState struct {
 	ID, Spec, Phase, Agent, Error string
 	Bytes, Total                  int64
+	Update                        bool
 }
 
 func (s *pluginInstallState) finished() bool {
@@ -30,13 +31,14 @@ func (a *nativeApp) installingPlugin() bool {
 }
 func (a *nativeApp) openPluginInstaller() {
 	a.pluginSourceOpen, a.pluginSourceError, a.pluginSourcePreviousJob = true, "", ""
-	a.pluginSourceLocal = false
+	a.pluginSourceLocal, a.pluginSourceUpdating = false, false
 	if a.data != nil && a.data.PluginInstall != nil {
 		if a.data.PluginInstall.finished() {
 			a.pluginSourcePreviousJob = a.data.PluginInstall.ID
 		} else {
 			a.pluginSource = a.data.PluginInstall.Spec
 			a.pluginSourceLocal = !strings.HasPrefix(a.pluginSource, "github:") && !strings.HasPrefix(a.pluginSource, "npm:")
+			a.pluginSourceUpdating = a.data.PluginInstall.Update
 		}
 	}
 }
@@ -44,11 +46,14 @@ func (a *nativeApp) pluginInstallDialog(c *ui.Context) {
 	ui.Modal(c, &a.pluginSourceOpen, func() {
 		ui.Column(c.Key("github-plugin-source")).Width(520).MaxWidthPercent(100).Gap(14).Children(func() {
 			title := "Install from GitHub or npm…"
-			if a.pluginSourceLocal {
+			if a.pluginSourceUpdating {
+				title = "Update an Agent plugin"
+			} else if a.pluginSourceLocal {
 				title = "Install an Agent plugin"
 			}
+			showSource := !a.pluginSourceLocal && !a.pluginSourceUpdating
 			ui.Text(c, a.t(title)).FontSize(19).FontWeight(600)
-			if !a.pluginSourceLocal {
+			if showSource {
 				caption := ui.Text(c, a.t("Plugin source")).FontSize(12)
 				ui.TextInput(c, &a.pluginSource).LabelledBy(caption).Placeholder("github:OWNER/REPO#REF or npm:PACKAGE").MaxLength(4096).FillWidth().Disabled(a.busy || a.installingPlugin())
 				muted(c, a.t("Use GitHub or a globally installed npm package. Global npm plugins are also detected automatically.")).FontSize(10)
@@ -61,7 +66,7 @@ func (a *nativeApp) pluginInstallDialog(c *ui.Context) {
 			}
 			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
 				ui.Button(c, a.t("Close")).Disabled(a.busy).OnClick(func() { a.pluginSourceOpen = false })
-				if !a.pluginSourceLocal {
+				if showSource {
 					ui.PrimaryButton(c, a.t("Install plugin")).Disabled(a.busy || a.installingPlugin() || strings.TrimSpace(a.pluginSource) == "").OnClick(func() {
 						a.pluginSourceError = ""
 						source := strings.TrimSpace(a.pluginSource)
@@ -82,6 +87,12 @@ func (a *nativeApp) pluginInstallProgress(c *ui.Context) {
 	}
 	s := a.data.PluginInstall
 	labels := map[string]string{"resolving": "Resolving repository…", "downloading": "Downloading plugin…", "validating": "Checking plugin…", "installing": "Installing plugin…", "registering": "Registering plugin…", "cancelling": "Cancelling installation…", "installed": "Installed · waiting for Agent integration", "failed": "Plugin installation failed", "cancelled": "Plugin installation cancelled"}
+	cancel := "Cancel installation"
+	if s.Update {
+		cancel = "Cancel update"
+		labels["installing"], labels["cancelling"] = "Updating plugin…", "Cancelling update…"
+		labels["failed"], labels["cancelled"] = "Plugin update failed", "Plugin update cancelled"
+	}
 	if strings.HasPrefix(s.Spec, "npm:") {
 		labels["resolving"] = "Finding global npm package…"
 	}
@@ -89,7 +100,7 @@ func (a *nativeApp) pluginInstallProgress(c *ui.Context) {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, a.t(labels[s.Phase])).FontSize(12).Grow(1)
 			if !s.finished() {
-				ui.Button(c, a.t("Cancel installation")).Disabled(a.busy || s.Phase == "registering" || s.Phase == "cancelling").OnClick(func() {
+				ui.Button(c, a.t(cancel)).Disabled(a.busy || s.Phase == "registering" || s.Phase == "cancelling").OnClick(func() {
 					a.dispatch(map[string]any{"action": "plugin-install-cancel", "id": s.ID}, "")
 				})
 			} else if s.Phase == "installed" && s.Agent != "" {

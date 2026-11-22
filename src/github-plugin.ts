@@ -2,7 +2,7 @@ import {mkdir, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {gunzip} from 'node:zlib';
 import {promisify} from 'node:util';
-import type {PluginSource} from './agent-plugins.js';
+import type {GithubPluginSource} from './agent-plugins.js';
 
 const limit = 10 * 1024 * 1024;
 const unzip = promisify(gunzip);
@@ -115,9 +115,12 @@ export async function resolveGithubCommit(spec: string, signal: AbortSignal): Pr
 }
 
 export async function fetchGithubPlugin(spec: string, root: string, signal: AbortSignal,
-  phase: (phase: 'resolving' | 'downloading' | 'validating', bytes?: number, total?: number) => void): Promise<PluginSource> {
+  phase: (phase: 'resolving' | 'downloading' | 'validating', bytes?: number, total?: number) => void,
+  updateCommit?: string): Promise<GithubPluginSource> {
   phase('resolving');
-  const {owner, repo, commit} = await resolveGithubCommit(spec, signal);
+  const {owner, repo, commit} = updateCommit === undefined ? await resolveGithubCommit(spec, signal)
+    : {...parseGithubSource(spec), commit: updateCommit};
+  if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error('Invalid GitHub commit');
   phase('downloading', 0);
   const archive = await download(`https://codeload.github.com/${owner}/${repo}/tar.gz/${commit}`, signal, (bytes, total) => phase('downloading', bytes, total));
   phase('validating');

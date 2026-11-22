@@ -444,6 +444,14 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 					muted(c, a.t("Could not check for updates"))
 				}
 			})
+			if agent.Source.Type == "github" && update.Status == "available" && update.Commit != "" {
+				ui.Button(c.Key("update-"+id), a.t("Update")).Label(a.t("Update %s", a.agentLabel(id))).
+					FontSize(11).Disabled(a.busy || a.installingPlugin()).OnClick(func() {
+					a.openPluginInstaller()
+					a.pluginSourceUpdating = true
+					a.dispatch(map[string]any{"action": "plugin-update-start", "agent": id, "commit": update.Commit}, "")
+				})
+			}
 			ui.Button(c.Key("setup-"+id), a.t("Setup")).Label(a.t("Set up %s", a.agentLabel(id))).FontSize(11).Disabled(a.busy || !agent.Enabled).OnClick(func() {
 				a.dispatch(map[string]any{"action": "integration", "agent": id, "language": a.prefs.Language}, "")
 			})
