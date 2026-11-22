@@ -1,29 +1,30 @@
 # External Agent plugins
 
-Agent plugins are installed explicitly from **Agents → Install local plugin…**.
+Install Agent plugins from **Agents → Install from GitHub or npm…** or **Install
+local plugin…**.
 External packages are distributed separately; none are installed by default or
 included in the npm package or desktop resources. Core agents, including Pi,
 retain their upstream built-in integrations.
 
-Select an external package folder in the picker.
+Select an external package folder in the picker to import a local copy.
 Presence validates `adp-plugin.json` and copies the package into a managed
 directory beside its configuration. Removing the source folder does not break
 an installed package. Restart the presence service after upgrading its runtime,
 then reload the Agent after changing its integration.
 
 Installed plugins appear in the Agents list. Use **⋯** to enable or disable a
-plugin, or to remove a local or GitHub plugin from ADP. Disabling or removing a
+plugin, or to remove a local, GitHub, or ADP-managed npm plugin. Disabling or removing a
 plugin rejects new events, clears its sessions and cancels pending summaries.
 Removal keeps saved settings and Agent-side files.
 Local folders are imported explicitly. Globally installed npm packages with a valid
 `adp-plugin.json` are discovered automatically, as described below.
 
-Agents shows whether each plugin came from npm, GitHub, or a local folder.
-Refresh the list to check for updates. npm plugins use the configured registry's
+Refresh Agents to check for updates. npm plugins use the configured registry's
 `latest` tag. GitHub plugins check the same repository and ref used at install
-time. When a GitHub commit is available, click **Update** to install it. Open
-**Setup** and reload the Agent to use the updated copy. Use npm to install
-available npm versions. A local folder has no remote update check.
+time. Click **Update** on GitHub and ADP-managed npm plugins. For global npm
+plugins, copy the update command from the **⋯** menu and run it in your terminal.
+Open **Setup** and reload the Agent to use the updated copy. Local folder
+imports have no remote update check.
 
 **Remove integration…** previews changes to the Agent's configuration.
 Custom files are preserved, and changed files require a fresh preview.
@@ -89,6 +90,22 @@ the Agent-side plugin. Partial removal preserves required callbacks and unrelate
 policy fields, backs up existing files, and checks preview revisions. Full
 uninstallation from a host plugin manager follows the package's instructions.
 
+## Install from an npm registry
+
+Enter `PACKAGE` or `PACKAGE@VERSION` in **Agents → Install from GitHub or npm…**.
+The CLI supports `adp plugin install npm-registry:PACKAGE[@VERSION]` and
+`adp plugin update AGENT`. Without an explicit version the installer uses
+`latest`. Subsequent update checks use `latest` for both forms.
+
+ADP uses the available npm CLI and its registry configuration to download the
+self-contained package archive. It validates the archive and copies the package
+into ADP's plugin directory, with no npm lifecycle scripts or dependency
+installation. In Agents, `npm · ADP` identifies this copy. Installing the same
+npm package that's already discovered globally switches the active source in
+ADP, keeps settings and enablement, and leaves the global package in place.
+After removing the managed copy, refresh to discover a matching global package
+with the same enablement preference.
+
 ## Global npm packages
 
 Install a self-contained plugin package using `npm install -g PACKAGE`. ADP
@@ -103,9 +120,8 @@ Follow Setup for the host-side installation and reload steps. Native host
 installation remains a separate operation.
 
 `adp plugin install npm:PACKAGE` (or `npm:@SCOPE/PACKAGE`) explicitly imports a
-package already installed globally. Downloading and selecting a version belong
-to npm; ADP does not download registry packages itself or run lifecycle scripts.
-Use `npm install -g PACKAGE@VERSION` to select a release.
+package already installed globally. Use `npm install -g PACKAGE@VERSION` to
+install a specific release globally.
 
 A newer valid package version updates the ADP managed copy. Follow Setup again
 and reload the host to adopt its new copy. Use the Agents menu to enable or
@@ -114,8 +130,8 @@ installed, and upgrades and reinstalls preserve that choice. Plugins removed
 from ADP by older versions reappear as disabled when their npm package is found.
 Use `npm uninstall -g PACKAGE` to uninstall the global package. This makes the
 Agent unavailable and clears its active sessions while preserving settings and
-host files. Installed local or GitHub copies take precedence over automatic
-npm discovery of the same Agent ID. Once removed from ADP, the corresponding
+host files. Installed local, GitHub, or ADP-managed npm copies take precedence
+over automatic npm discovery of the same Agent ID. Once removed from ADP, the corresponding
 global npm package can be discovered at the next scan.
 
 Set `ADP_NPM_ROOT` to override the global `node_modules` directory, or

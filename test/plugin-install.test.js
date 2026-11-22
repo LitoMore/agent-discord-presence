@@ -4,10 +4,16 @@ import {mkdtemp, mkdir, writeFile, readFile, readdir, rm} from 'node:fs/promises
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {gzipSync} from 'node:zlib';
-import {spawn} from 'node:child_process';
+import {execFile, spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
+import {createHash} from 'node:crypto';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {promisify} from 'node:util';
+import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
-import {parseGithubSource, extractGithubArchive} from '../dist/github-plugin.js';
+import {parseGithubSource} from '../dist/github-plugin.js';
+import {extractPluginArchive} from '../dist/plugin-archive.js';
 import {installPluginSource, pluginInstallState, installFinished} from '../dist/plugin-install.js';
 import {installPlugin, changePlugin, listPlugins, getPlugin, pluginStatePath} from '../dist/agent-plugins.js';
 import {handleDesktopRequest} from '../dist/desktop.js';
@@ -173,6 +179,97 @@ test('GitHub updates install the checked commit and keep the existing plugin on 
   assert.equal((await handleDesktopRequest({action: 'snapshot'})).snapshot.pluginUpdates.orbit, undefined);
 });
 
+test('ADP installs and updates registry packages without changing global npm packages', async t => {
+  const dir = await fixture(t);
+  const name = '@example/orbit', packagePath = join(dir, 'global', ...name.split('/'));
+  const spec = `npm-registry:${name}`;
+  const manifest = (version, id = 'orbit') => JSON.stringify({apiVersion: 1, id, name: 'Orbit', version, extension: 'adapter.mjs'});
+  const registryArchive = (version, id) => archive([
+    {path: 'package/package.json', data: JSON.stringify({name, version, scripts: {postinstall: 'exit 1'}})},
+    {path: 'package/adp-plugin.json', data: manifest(version, id)},
+    {path: 'package/adapter.mjs', data: 'throw new Error("Installation must not load the adapter");'},
+  ]);
+  const archives = new Map([
+    ['1.0.0', registryArchive('1.0.0')], ['1.1.0', registryArchive('1.1.0')],
+    ['1.2.0', registryArchive('1.2.0', 'different-agent')], ['1.3.0', registryArchive('1.3.0')],
+  ]);
+  let latest = '1.1.0';
+  const registry = createServer((req, res) => {
+    const version = req.url.slice(1, -4);
+    if (req.url.endsWith('.tgz') && archives.has(version)) {res.end(archives.get(version)); return;}
+    if (decodeURIComponent(req.url) !== `/${name}`) {res.writeHead(404).end(); return;}
+    const versions = Object.fromEntries([...archives].map(([v, data]) => [v, {name, version: v, dist: {
+      tarball: `${base}/${v}.tgz`, integrity: `sha512-${createHash('sha512').update(data).digest('base64')}`,
+    }}]));
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({name, 'dist-tags': {latest}, versions}));
+  }).listen(0, '127.0.0.1');
+  await once(registry, 'listening');
+  const base = `http://127.0.0.1:${registry.address().port}`;
+  const env = {ADP_NPM_ROOT: join(dir, 'global'), ADP_NPM_AUTOLOAD: '1', npm_config_registry: base,
+    npm_config_cache: join(dir, 'cache'), npm_config_userconfig: join(dir, 'empty.npmrc')};
+  const previousEnv = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  t.after(async () => {
+    for (const [key, value] of Object.entries(previousEnv)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+    await new Promise(resolve => registry.close(resolve));
+  });
+
+  const globalVersion = '0.9.0';
+  await mkdir(packagePath, {recursive: true});
+  await writeFile(join(packagePath, 'package.json'), JSON.stringify({name, version: globalVersion}));
+  await writeFile(join(packagePath, 'adp-plugin.json'), manifest(globalVersion));
+  await writeFile(join(packagePath, 'adapter.mjs'), 'export {};');
+  assert.equal((await handleDesktopRequest({action: 'snapshot'})).snapshot.agents.find(agent => agent.id === 'orbit').source.type, 'npm-global');
+  await changePlugin('orbit', 'disable');
+  const settings = '{"agents":{"orbit":{"customPrompt":"My plugin settings"}}}';
+  await writeFile(join(dir, 'config.json'), settings);
+
+  assert.equal((await handleDesktopRequest({action: 'plugin-install-start', source: `${spec}@1.0.0`})).ok, true);
+  assert.equal((await settled()).phase, 'installed');
+  const managed = getPlugin('orbit');
+  assert.deepEqual(managed.source, {type: 'npm-registry', spec, package: name, version: '1.0.0'});
+  assert.equal(managed.enabled, false);
+  assert.ok(JSON.parse(await readFile(join(managed.root, '.adp-runtime.json'), 'utf8')).sdk);
+  assert.deepEqual((await handleDesktopRequest({action: 'plugin-refresh'})).snapshot.pluginUpdates.orbit, {status: 'available', version: '1.1.0'});
+
+  latest = '1.2.0';
+  const update = {action: 'plugin-update-start', agent: 'orbit'};
+  assert.equal((await handleDesktopRequest({...update, version: latest})).ok, false);
+  assert.equal((await handleDesktopRequest({...update, version: '1.1.0'})).ok, true);
+  assert.equal((await settled()).phase, 'installed');
+  const updated = getPlugin('orbit');
+  assert.equal(updated.version, '1.1.0');
+  assert.equal(updated.enabled, false);
+  assert.notEqual(updated.root, managed.root);
+  assert.equal((await handleDesktopRequest({action: 'snapshot'})).snapshot.pluginUpdates.orbit, undefined);
+
+  await handleDesktopRequest({action: 'plugin-refresh'});
+  assert.equal((await handleDesktopRequest({...update, version: latest})).ok, true);
+  const failed = await settled();
+  assert.equal(failed.phase, 'failed');
+  assert.match(failed.error, /different Agent ID/);
+  assert.equal(getPlugin('orbit').root, updated.root);
+
+  latest = '1.3.0';
+  const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
+  const {stdout} = await promisify(execFile)(process.execPath, [cli, 'plugin', 'update', 'orbit']);
+  assert.match(stdout, /Updated orbit/);
+  assert.equal(getPlugin('orbit').source.version, latest);
+  assert.equal(getPlugin('orbit').enabled, false);
+  assert.equal(await readFile(join(dir, 'config.json'), 'utf8'), settings);
+  assert.equal(await readFile(join(packagePath, 'adp-plugin.json'), 'utf8'), manifest(globalVersion));
+
+  await changePlugin('orbit', 'remove');
+  const rediscovered = await handleDesktopRequest({action: 'plugin-refresh'});
+  const fromGlobal = rediscovered.snapshot.agents.find(agent => agent.id === 'orbit');
+  assert.equal(fromGlobal.source.type, 'npm-global');
+  assert.equal(fromGlobal.enabled, false);
+  assert.equal((await handleDesktopRequest({...update, version: latest})).ok, false);
+});
+
 test('archive extraction rejects traversal, links, duplicate paths, truncation and resource overflows', async t => {
   const dir = await fixture(t), signal = new AbortController().signal;
   const malformed = [
@@ -184,11 +281,11 @@ test('archive extraction rejects traversal, links, duplicate paths, truncation a
   ];
   for (const entries of malformed) {
     const root = await mkdtemp(join(dir, 'extract-'));
-    await assert.rejects(extractGithubArchive(archive(entries), root, signal));
+    await assert.rejects(extractPluginArchive(archive(entries), root, signal));
     assert.deepEqual(await readdir(root), []);
   }
   const root = join(dir, 'truncated'); await mkdir(root);
-  await assert.rejects(extractGithubArchive(pluginArchive().subarray(0, 30), root, signal));
+  await assert.rejects(extractPluginArchive(pluginArchive().subarray(0, 30), root, signal));
 });
 
 test('GitHub pax paths use byte lengths and cannot override size or escape the repository', async t => {
@@ -198,9 +295,9 @@ test('GitHub pax paths use byte lengths and cannot override size or escape the r
     while (length !== Buffer.byteLength(`${length} ${value}\n`)) length = Buffer.byteLength(`${length} ${value}\n`);
     return `${length} ${value}\n`;
   };
-  await extractGithubArchive(archive([{path: 'pax', type: 'x', data: pax('path=repo/插件.mjs')}, {path: 'repo/short', data: 'export {};'}]), dir, signal);
+  await extractPluginArchive(archive([{path: 'pax', type: 'x', data: pax('path=repo/插件.mjs')}, {path: 'repo/short', data: 'export {};'}]), dir, signal);
   assert.equal(await readFile(join(dir, '插件.mjs'), 'utf8'), 'export {};');
-  for (const header of ['path=repo/../escape', 'size=999999']) await assert.rejects(extractGithubArchive(archive([{path: 'pax', type: 'x', data: pax(header)}, {path: 'repo/short'}]), dir, signal));
+  for (const header of ['path=repo/../escape', 'size=999999']) await assert.rejects(extractPluginArchive(archive([{path: 'pax', type: 'x', data: pax(header)}, {path: 'repo/short'}]), dir, signal));
 });
 
 test('desktop snapshots and cancellation stay responsive while a download is blocked', async t => {

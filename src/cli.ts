@@ -25,7 +25,9 @@ const help = `agent-discord-presence
   uninstall AGENT           Remove Presence hooks or a plugin/extension entry
   uninstall AGENT --dry-run Preview removal without changing any files
   setup [AGENT]             Configure events (interactive by default)
-  plugin install SOURCE     Install github:OWNER/REPO[#REF], npm:PACKAGE, or a local folder
+  plugin install SOURCE     Install github:OWNER/REPO[#REF], npm-registry:PACKAGE[@VERSION], or a local folder
+                            Use npm:PACKAGE to import a globally installed package
+  plugin update AGENT       Update an ADP-managed npm or GitHub plugin
   events AGENT              List supported events and dependencies
   scenarios AGENT           List activity scenarios and their event combinations
   hook codex|claude-code    Receive a lifecycle hook on stdin
@@ -67,23 +69,38 @@ async function main() {
   if (values.interactive && !['setup', 'uninstall'].includes(command)) throw new Error('--interactive is only available for setup or uninstall');
   if ((values.scenarios !== undefined || values['summary-triggers'] !== undefined) && command !== 'setup') throw new Error('--scenarios and --summary-triggers are only available for setup');
   if (command === 'plugin') {
-    if (argument !== 'install' || positionals.length !== 3) throw new Error('Use plugin install github:OWNER/REPO[#REF], npm:PACKAGE, or plugin install /path/to/plugin');
+    if (!['install', 'update'].includes(argument) || positionals.length !== 3) throw new Error('Use plugin install SOURCE or plugin update AGENT');
     const {installPluginSource} = await import('./plugin-install.js');
-    const {pluginSetup} = await import('./agent-plugins.js');
+    const {getPlugin, pluginSetup} = await import('./agent-plugins.js');
     const controller = new AbortController();
     const cancel = () => controller.abort();
     process.on('SIGINT', cancel); process.on('SIGTERM', cancel);
     let previous = '', reportedAt = 0;
     try {
-      const id = await installPluginSource(positionals[2], state => {
+      let spec = positionals[2];
+      let update;
+      if (argument === 'update') {
+        const plugin = getPlugin(spec);
+        if (plugin?.source?.type !== 'github' && plugin?.source?.type !== 'npm-registry') {
+          throw new Error('Only GitHub and ADP-managed npm plugins can be updated here.');
+        }
+        const {checkPluginUpdate, managedPluginUpdate} = await import('./plugin-updates.js');
+        const available = await checkPluginUpdate(plugin.source, controller.signal);
+        controller.signal.throwIfAborted();
+        if (available.status === 'failed') throw new Error('Could not check for updates');
+        update = managedPluginUpdate({id: plugin.id, root: plugin.root, source: plugin.source}, available);
+        if (!update) {console.log(`${plugin.id} is up to date.`); return;}
+        spec = plugin.source.spec;
+      }
+      const id = await installPluginSource(spec, state => {
         if (state.phase !== previous || (state.phase === 'downloading' && Date.now() - reportedAt >= 1000)) {
           const bytes = state.bytes ? ` (${Math.ceil(state.bytes / 1024)} KB${state.total ? ` / ${Math.ceil(state.total / 1024)} KB` : ''})` : '';
           console.error(`Plugin: ${state.phase}${bytes}`); reportedAt = Date.now();
         }
         if (state.phase === 'installed' && state.error) console.error(state.error);
         previous = state.phase;
-      }, controller.signal);
-      console.log(`Installed ${id}. Waiting for the Agent integration.\n${pluginSetup(id)?.content ?? ''}`);
+      }, controller.signal, update);
+      console.log(`${update ? 'Updated' : 'Installed'} ${id}. Waiting for the Agent integration.\n${pluginSetup(id)?.content ?? ''}`);
     } finally {process.off('SIGINT', cancel); process.off('SIGTERM', cancel);}
     return;
   }

@@ -40,16 +40,18 @@ func TestAgentsShowsPluginSourcesAndUpdates(t *testing.T) {
 			a.page, a.prefs.Language = "Agents", language
 			npm := agentDescriptor{ID: "npm-example", Name: "Registry Agent", Installed: true, Enabled: true, Plugin: true}
 			npm.Source.Type, npm.Source.Spec = "npm-global", "npm:@example/registry"
+			managed := agentDescriptor{ID: "managed-example", Name: "Managed Agent", Installed: true, Enabled: true, Plugin: true}
+			managed.Source.Type, managed.Source.Spec = "npm-registry", "npm-registry:@example/managed"
 			github := agentDescriptor{ID: "github-example", Name: "Repository Agent", Installed: true, Enabled: true, Plugin: true}
 			github.Source.Type, github.Source.Spec = "github", "github:example/repository#main"
 			local := agentDescriptor{ID: "local-example", Name: "Local Agent", Installed: true, Enabled: true, Plugin: true}
-			a.data.Agents = append(a.agents(), npm, github, local)
+			a.data.Agents = append(a.agents(), npm, managed, github, local)
 			var requests []map[string]any
 			a.dispatch = func(request map[string]any, _ string) { requests = append(requests, request) }
 			tt := ui.NewTester(a.view, 760, 1100)
 			rowPositions := func() []float32 {
 				var positions []float32
-				for _, plugin := range []agentDescriptor{npm, github, local} {
+				for _, plugin := range []agentDescriptor{npm, managed, github, local} {
 					setup, ok := tt.Find(a.t("Set up %s", plugin.Name))
 					if !ok {
 						t.Fatalf("missing setup button for %s", plugin.Name)
@@ -60,8 +62,9 @@ func TestAgentsShowsPluginSourcesAndUpdates(t *testing.T) {
 			}
 			before := rowPositions()
 			a.data.PluginUpdates = map[string]pluginUpdate{
-				npm.ID:    {Status: "available", Version: "1.2.0"},
-				github.ID: {Status: "available", Commit: strings.Repeat("a", 40)},
+				npm.ID:     {Status: "available", Version: "1.2.0"},
+				managed.ID: {Status: "available", Version: "2.0.0"},
+				github.ID:  {Status: "available", Commit: strings.Repeat("a", 40)},
 			}
 			tt.Frame()
 			for i, y := range rowPositions() {
@@ -69,7 +72,7 @@ func TestAgentsShowsPluginSourcesAndUpdates(t *testing.T) {
 					t.Fatalf("update status moved row %d from %g to %g", i, before[i], y)
 				}
 			}
-			for _, label := range []string{"npm", "GitHub", a.t("Local"), a.t("Update available · %s", "1.2.0"), a.t("GitHub ref changed · %s", "aaaaaaa")} {
+			for _, label := range []string{"npm", "npm · ADP", "GitHub", a.t("Local"), a.t("Update available · %s", "1.2.0"), a.t("GitHub ref changed · %s", "aaaaaaa")} {
 				if !tt.HasText(label) {
 					t.Fatalf("missing plugin information: %s", label)
 				}
@@ -93,6 +96,20 @@ func TestAgentsShowsPluginSourcesAndUpdates(t *testing.T) {
 			tt.Frame()
 			if a.pluginSourceOpen || !tt.HasText(a.t("Plugin updated. Open Setup to apply the new version.")) {
 				t.Fatal("the completed update must close the dialog and show a notice")
+			}
+			next.PluginUpdates = map[string]pluginUpdate{
+				npm.ID:     {Status: "available", Version: "1.2.0"},
+				managed.ID: {Status: "available", Version: "2.0.0"},
+			}
+			tt.Frame()
+			if _, found := tt.Find(a.t("Update %s", npm.Name)); found {
+				t.Fatal("the global package must not have a managed update button")
+			}
+			if err := tt.Click(a.t("Update %s", managed.Name)); err != nil {
+				t.Fatal(err)
+			}
+			if len(requests) != 2 || requests[1]["action"] != "plugin-update-start" || requests[1]["agent"] != managed.ID || requests[1]["version"] != "2.0.0" {
+				t.Fatalf("npm update request: %#v", requests)
 			}
 		})
 	}
@@ -123,11 +140,16 @@ func TestRemotePluginInstallProgressAndCancellation(t *testing.T) {
 			if language == languageChinese {
 				source = "npm:@example/agent-plugin"
 			}
+			expected := source
+			if width == 1120 {
+				source = "@example/agent-plugin@1.0.0"
+				expected = "npm-registry:" + source
+			}
 			tt.Type(source)
 			if err := tt.Click(a.t("Install plugin")); err != nil {
 				t.Fatal(err)
 			}
-			if len(requests) != 1 || requests[0]["action"] != "plugin-install-start" || requests[0]["source"] != source {
+			if len(requests) != 1 || requests[0]["action"] != "plugin-install-start" || requests[0]["source"] != expected {
 				t.Fatalf("install request: %#v", requests)
 			}
 			a.data.PluginInstall = &pluginInstallState{ID: "download-one", Spec: "github:owner/repo#" + strings.Repeat("a", 240), Phase: "downloading", Bytes: 1024, Total: 2048}

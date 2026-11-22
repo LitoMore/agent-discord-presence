@@ -2,26 +2,27 @@ import {mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {installPlugin, type GithubPluginInstallation, type PluginSource} from './agent-plugins.js';
+import {installPlugin, type ManagedPluginInstallation, type PluginSource} from './agent-plugins.js';
 import {fetchGithubPlugin, parseGithubSource} from './github-plugin.js';
-import {parseNpmSource, resolveNpmPlugin} from './npm-plugins.js';
+import {fetchRegistryPlugin, parseNpmSource, parseRegistryNpmSource, resolveNpmPlugin} from './npm-plugins.js';
 
 export interface PluginInstallState {
   id: string; spec: string; phase: 'resolving' | 'downloading' | 'validating' | 'installing' | 'registering' | 'cancelling' | 'installed' | 'failed' | 'cancelled';
   bytes?: number; total?: number; agent?: string; error?: string;
   update?: boolean;
 }
-interface GithubPluginUpdate {commit: string; replacing: GithubPluginInstallation}
+export type ManagedPluginUpdate = {replacing: ManagedPluginInstallation} & ({commit: string} | {version: string});
 export function installFinished(state: PluginInstallState): boolean {return ['installed', 'failed', 'cancelled'].includes(state.phase);}
 
 export function installPluginSource(spec: string, progress: (state: PluginInstallState) => void = () => {}, signal?: AbortSignal,
-  update?: GithubPluginUpdate): Promise<string> {
+  update?: ManagedPluginUpdate): Promise<string> {
   if (typeof spec !== 'string' || !spec.trim() || spec.length > 4096) throw new Error('Enter a GitHub or npm source, or select a local plugin folder');
   if (spec.startsWith('github:')) parseGithubSource(spec);
   if (spec.startsWith('npm:')) parseNpmSource(spec);
+  if (spec.startsWith('npm-registry:')) parseRegistryNpmSource(spec);
   const id = randomUUID(), combined = AbortSignal.any([AbortSignal.timeout(120_000), ...signal ? [signal] : []]);
   const details = {id, spec, ...update && {update: true}};
-  let state: PluginInstallState = {...details, phase: /^(github|npm):/.test(spec) ? 'resolving' : 'validating'};
+  let state: PluginInstallState = {...details, phase: /^(github|npm|npm-registry):/.test(spec) ? 'resolving' : 'validating'};
   const report = (phase: PluginInstallState['phase'], extra: Partial<PluginInstallState> = {}) => {
     state = {...details, phase, ...extra}; progress({...state});
   };
@@ -30,9 +31,11 @@ export function installPluginSource(spec: string, progress: (state: PluginInstal
     try {
       report(state.phase); combined.throwIfAborted();
       let source: PluginSource | undefined, root = spec;
-      if (spec.startsWith('github:')) {
+      if (spec.startsWith('github:') || spec.startsWith('npm-registry:')) {
         temp = await mkdtemp(join(tmpdir(), 'adp-plugin-')); root = temp;
-        source = await fetchGithubPlugin(spec, root, combined, (phase, bytes, total) => report(phase, {bytes, total}), update?.commit);
+        source = spec.startsWith('github:')
+          ? await fetchGithubPlugin(spec, root, combined, (phase, bytes, total) => report(phase, {bytes, total}), update && 'commit' in update ? update.commit : undefined)
+          : await fetchRegistryPlugin(spec, root, combined, report, update && 'version' in update ? update.version : undefined);
       } else if (spec.startsWith('npm:')) {
         const installed = await resolveNpmPlugin(spec); root = installed.root; source = installed.source;
         report('validating');
@@ -58,7 +61,7 @@ export function installPluginSource(spec: string, progress: (state: PluginInstal
 
 let job: {state: PluginInstallState; controller: AbortController; done: Promise<string>} | undefined;
 export function pluginInstallState(): PluginInstallState | null {return job ? {...job.state} : null;}
-export function startPluginInstall(spec: string, update?: GithubPluginUpdate): void {
+export function startPluginInstall(spec: string, update?: ManagedPluginUpdate): void {
   if (job && !installFinished(job.state)) throw new Error('A plugin installation is already in progress');
   const controller = new AbortController();
   // Validation may throw synchronously; keep the previous result in that case.

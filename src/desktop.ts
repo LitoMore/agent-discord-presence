@@ -13,7 +13,7 @@ import {entryContent} from './integration-config.js';
 import {listAgents, listPlugins, installPlugin, changePlugin, getPlugin, pluginSetup, pluginPolicy} from './agent-plugins.js';
 import {startPluginInstall, cancelPluginInstall, pluginInstallState} from './plugin-install.js';
 import {refreshGlobalNpmPlugins} from './npm-plugins.js';
-import {pluginUpdateSnapshot} from './plugin-updates.js';
+import {managedPluginUpdate, pluginUpdateSnapshot} from './plugin-updates.js';
 
 const cli = fileURLToPath(new URL('./cli.js', import.meta.url));
 const quote = (s: string) => "'" + s.replaceAll("'", process.platform === 'win32' ? "''" : "'\\''") + "'";
@@ -154,12 +154,15 @@ export async function handleDesktopRequest(value: unknown): Promise<DesktopRespo
     }
     if (message.action === 'plugin-update-start') {
       const plugin = getPlugin(message.agent);
-      if (plugin?.source?.type !== 'github') throw new Error('The plugin is not installed from GitHub.');
+      if (plugin?.source?.type !== 'github' && plugin?.source?.type !== 'npm-registry') {
+        throw new Error('Only GitHub and ADP-managed npm plugins can be updated here.');
+      }
       const available = (await pluginUpdateSnapshot([plugin], false))[plugin.id];
-      if (available?.status !== 'available' || !('commit' in available) || available.commit !== message.commit) {
+      const update = managedPluginUpdate({id: plugin.id, root: plugin.root, source: plugin.source}, available);
+      if (!update || ('commit' in update ? update.commit !== message.commit : update.version !== message.version)) {
         throw new Error('Refresh the plugin list to check for updates.');
       }
-      startPluginInstall(plugin.source.spec, {commit: available.commit, replacing: {id: plugin.id, root: plugin.root, source: plugin.source}});
+      startPluginInstall(plugin.source.spec, update);
       return {ok: true, snapshot: await desktopSnapshot()};
     }
     if (message.action === 'plugin-install-cancel') {

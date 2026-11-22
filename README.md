@@ -91,6 +91,10 @@ See [the external plugin guide](external-plugins/README.md).
 
 MIT
 
+In Agents, enter an npm package name (optionally `@VERSION`) in **Install from
+GitHub or npm…** to install a copy managed by ADP. Refresh Agents to find updates
+and use **Update** to install them.
+
 Global npm packages containing `adp-plugin.json` are detected automatically at
 startup and while ADP is running. Install them with `npm install -g PACKAGE`;
 `adp plugin install npm:PACKAGE` can explicitly import an installed package.

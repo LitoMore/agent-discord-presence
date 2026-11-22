@@ -30,7 +30,7 @@ export type SettingsScope = 'global' | Agent;
 export type DesktopRequest =
   | {action: 'plugin-install'; path: string}
   | {action: 'plugin-install-start'; source: string}
-  | {action: 'plugin-update-start'; agent: string; commit: string}
+  | {action: 'plugin-update-start'; agent: string; commit?: string; version?: string}
   | {action: 'plugin-install-cancel'; id: string}
   | {action: 'plugin-refresh'}
   | {action: 'plugin-enable' | 'plugin-disable' | 'plugin-remove'; agent: string}

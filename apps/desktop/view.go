@@ -410,7 +410,9 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 					source, help := "Bundled", "Included with the app"
 					switch agent.Source.Type {
 					case "npm-global":
-						source, help = "npm", "Installed from npm"
+						source, help = "npm", "Globally installed npm package"
+					case "npm-registry":
+						source, help = "npm · ADP", "npm package managed by ADP"
 					case "github":
 						source, help = "GitHub", "Installed from GitHub"
 					default:
@@ -462,12 +464,19 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 					}
 				})
 			})
-			if agent.Source.Type == "github" && update.Status == "available" && update.Commit != "" {
+			if update.Status == "available" && ((agent.Source.Type == "github" && update.Commit != "") ||
+				(agent.Source.Type == "npm-registry" && update.Version != "")) {
 				ui.Button(c.Key("update-"+id), a.t("Update")).Label(a.t("Update %s", a.agentLabel(id))).
 					FontSize(11).Disabled(a.busy || a.installingPlugin()).OnClick(func() {
 					a.openPluginInstaller()
 					a.pluginSourceUpdating = true
-					a.dispatch(map[string]any{"action": "plugin-update-start", "agent": id, "commit": update.Commit}, "")
+					request := map[string]any{"action": "plugin-update-start", "agent": id}
+					if agent.Source.Type == "npm-registry" {
+						request["version"] = update.Version
+					} else {
+						request["commit"] = update.Commit
+					}
+					a.dispatch(request, "")
 				})
 			}
 			ui.Button(c.Key("setup-"+id), a.t("Setup")).Label(a.t("Set up %s", a.agentLabel(id))).FontSize(11).Disabled(a.busy || !agent.Enabled).OnClick(func() {
@@ -478,6 +487,10 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 					a.dispatch(map[string]any{"action": "uninstall-preview", "agent": id}, "")
 				}
 				if agent.Plugin {
+					if name, global := strings.CutPrefix(agent.Source.Spec, "npm:"); agent.Source.Type == "npm-global" && global &&
+						update.Status == "available" && update.Version != "" && m.Item(a.t("Copy npm update command")).Chosen() {
+						c.WriteClipboard("npm install -g " + name + "@" + update.Version)
+					}
 					action, label := "plugin-enable", "Enable plugin"
 					if agent.Enabled {
 						action, label = "plugin-disable", "Disable plugin"

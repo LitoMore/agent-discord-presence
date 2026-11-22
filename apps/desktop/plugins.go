@@ -29,6 +29,9 @@ func (s *pluginInstallState) finished() bool {
 func (a *nativeApp) installingPlugin() bool {
 	return a.data != nil && a.data.PluginInstall != nil && !a.data.PluginInstall.finished()
 }
+func remotePluginSource(source string) bool {
+	return strings.HasPrefix(source, "github:") || strings.HasPrefix(source, "npm:") || strings.HasPrefix(source, "npm-registry:")
+}
 func (a *nativeApp) openPluginInstaller() {
 	a.pluginSourceOpen, a.pluginSourceError, a.pluginSourcePreviousJob = true, "", ""
 	a.pluginSourceLocal, a.pluginSourceUpdating = false, false
@@ -37,7 +40,7 @@ func (a *nativeApp) openPluginInstaller() {
 			a.pluginSourcePreviousJob = a.data.PluginInstall.ID
 		} else {
 			a.pluginSource = a.data.PluginInstall.Spec
-			a.pluginSourceLocal = !strings.HasPrefix(a.pluginSource, "github:") && !strings.HasPrefix(a.pluginSource, "npm:")
+			a.pluginSourceLocal = !remotePluginSource(a.pluginSource)
 			a.pluginSourceUpdating = a.data.PluginInstall.Update
 		}
 	}
@@ -55,8 +58,9 @@ func (a *nativeApp) pluginInstallDialog(c *ui.Context) {
 			ui.Text(c, a.t(title)).FontSize(19).FontWeight(600)
 			if showSource {
 				caption := ui.Text(c, a.t("Plugin source")).FontSize(12)
-				ui.TextInput(c, &a.pluginSource).LabelledBy(caption).Placeholder("github:OWNER/REPO#REF or npm:PACKAGE").MaxLength(4096).FillWidth().Disabled(a.busy || a.installingPlugin())
-				muted(c, a.t("Use GitHub or a globally installed npm package. Global npm plugins are also detected automatically.")).FontSize(10)
+				ui.TextInput(c, &a.pluginSource).LabelledBy(caption).Placeholder("PACKAGE[@VERSION] or github:OWNER/REPO#REF").MaxLength(4096).FillWidth().Disabled(a.busy || a.installingPlugin())
+				muted(c, a.t("Enter an npm package name to install it in ADP. Use npm:PACKAGE to import a global package.")).FontSize(11)
+				muted(c, a.t("Installing the same npm package in ADP switches its source and keeps its settings and enablement.")).FontSize(11)
 			}
 			if a.data != nil && a.data.PluginInstall != nil && a.data.PluginInstall.ID != a.pluginSourcePreviousJob {
 				a.pluginInstallProgress(c)
@@ -70,8 +74,10 @@ func (a *nativeApp) pluginInstallDialog(c *ui.Context) {
 					ui.PrimaryButton(c, a.t("Install plugin")).Disabled(a.busy || a.installingPlugin() || strings.TrimSpace(a.pluginSource) == "").OnClick(func() {
 						a.pluginSourceError = ""
 						source := strings.TrimSpace(a.pluginSource)
-						if !strings.HasPrefix(source, "github:") && !strings.HasPrefix(source, "npm:") {
-							a.pluginSourceError = "Use github:OWNER/REPO[#REF] or npm:PACKAGE"
+						if !strings.ContainsRune(source, ':') {
+							source = "npm-registry:" + source
+						} else if !remotePluginSource(source) {
+							a.pluginSourceError = "Enter an npm package name or github:OWNER/REPO[#REF]."
 							return
 						}
 						a.dispatch(map[string]any{"action": "plugin-install-start", "source": source}, "")
@@ -95,6 +101,8 @@ func (a *nativeApp) pluginInstallProgress(c *ui.Context) {
 	}
 	if strings.HasPrefix(s.Spec, "npm:") {
 		labels["resolving"] = "Finding global npm package…"
+	} else if strings.HasPrefix(s.Spec, "npm-registry:") {
+		labels["resolving"] = "Preparing npm download…"
 	}
 	ui.Column(c.Key("plugin-install-progress")).Gap(8).Padding(12).Background(c.Theme().Surface).Radius(7).Margin(0, 0, 16, 0).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {

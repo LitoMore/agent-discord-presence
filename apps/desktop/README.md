@@ -80,5 +80,7 @@ See [the external plugin guide](../../external-plugins/README.md).
 
 Global npm Agent packages are detected automatically on startup and during
 regular refreshes. Install a package with `npm install -g PACKAGE`, then use
-its Setup action for host integration. The online installer also accepts
-`npm:PACKAGE` for an already installed global package.
+its Setup action for host integration. In **Install from GitHub or npm…**, enter
+`PACKAGE` or `PACKAGE@VERSION` to install directly from the npm registry, or use
+`npm:PACKAGE` to explicitly import an already installed global package. Refresh
+Agents to check for updates, then use **Update** for ADP-managed npm plugins.

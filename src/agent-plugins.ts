@@ -13,9 +13,10 @@ export interface AgentDescriptor {
   source?: PluginSource;
 }
 export type GithubPluginSource = {type: 'github'; spec: string; commit: string};
-export type PluginSource = GithubPluginSource
+export type RegistryPluginSource = {type: 'npm-registry'; spec: string; package: string; version: string};
+export type PluginSource = GithubPluginSource | RegistryPluginSource
   | {type: 'npm-global'; spec: string; package: string; version: string; path: string};
-export interface GithubPluginInstallation {id: string; root: string; source: GithubPluginSource}
+export interface ManagedPluginInstallation {id: string; root: string; source: GithubPluginSource | RegistryPluginSource}
 interface Manifest {apiVersion: 1; id: string; name: string; version: string; description?: string;
   icon?: string; presenceImage?: string; extension?: string; summaryWorker?: string;
   integration?: {kind: 'policy'; events: IntegrationEvent[]; removalInstructions: string};
@@ -191,7 +192,7 @@ function checkPackage(root: string): void {
   scan(root);
 }
 export async function installPlugin(source: string, options: {signal?: AbortSignal; source?: PluginSource; automatic?: boolean;
-  replacing?: GithubPluginInstallation; registering?: () => void} = {}): Promise<string> {
+  replacing?: ManagedPluginInstallation; registering?: () => void} = {}): Promise<string> {
   if (typeof source !== 'string' || !source || source.length > 4096) throw new Error('Select a local plugin folder');
   const root = realpathSync(source); const m = readPlugin(root); checkPackage(root);
   const replacing = options.replacing;
@@ -201,12 +202,16 @@ export async function installPlugin(source: string, options: {signal?: AbortSign
     if (listAgents().some(a => a.id !== m.id && a.name.trim().toLocaleLowerCase() === m.name.trim().toLocaleLowerCase())) throw new Error('Another Agent already uses this display name');
     const data = state();
     const previous = data.plugins[m.id];
-    if (replacing && (!previous?.installed || previous.path !== replacing.root || previous.source?.type !== 'github' ||
-      previous.source.spec !== replacing.source.spec || previous.source.commit !== replacing.source.commit)) {
-      throw new Error('The installed plugin has changed. Refresh the list and try again.');
+    if (replacing) {
+      const expected = replacing.source, current = previous?.source;
+      const matches = current?.spec === expected.spec && (expected.type === 'github'
+        ? current.type === 'github' && current.commit === expected.commit
+        : current.type === 'npm-registry' && current.version === expected.version);
+      if (!previous?.installed || previous.path !== replacing.root || !matches) throw new Error('The installed plugin has changed. Refresh the list and try again.');
     }
     const npm = options.source?.type === 'npm-global' ? options.source : undefined;
     const previousNpm = previous?.source?.type === 'npm-global' ? previous.source : undefined;
+    const restoringGlobal = options.automatic && previous?.source?.type === 'npm-registry' && npm?.package === previous.source.package;
     if (options.automatic && previous) {
       if (previousNpm) {
         if (!npm || previousNpm.package !== npm.package) return m.id;
@@ -214,7 +219,9 @@ export async function installPlugin(source: string, options: {signal?: AbortSign
       } else if (previous.installed) return m.id;
     }
     if (Object.values(data.plugins).filter(p => p.installed).length >= 16 && !data.plugins[m.id]?.installed) throw new Error('At most 16 local Agent plugins can be installed');
-    if (previous?.installed && !options.automatic && !replacing) {
+    // An explicit registry install may take over the same globally installed npm package.
+    const switchingNpm = options.source?.type === 'npm-registry' && options.source.package === previousNpm?.package;
+    if (previous?.installed && !options.automatic && !replacing && !switchingNpm) {
       if (previous.source?.type === 'npm-global') throw new Error('Plugin is already installed through npm. Use Agents to enable it.');
       throw new Error('Plugin is already installed; remove it before installing another copy');
     }
@@ -227,7 +234,7 @@ export async function installPlugin(source: string, options: {signal?: AbortSign
       await writeFile(join(dest, '.adp-runtime.json'), JSON.stringify({sdk: new URL('./plugin-sdk.js', import.meta.url).href, config: pluginConfigPath(), socket: socketPath()}));
       options.signal?.throwIfAborted(); options.registering?.();
       // Older releases hid removed npm plugins. Restore visibility without enabling them.
-      const keepEnabledState = replacing || (options.automatic && previousNpm);
+      const keepEnabledState = replacing || switchingNpm || restoringGlobal || (options.automatic && previousNpm);
       const enabled = keepEnabledState && previous ? previous.enabled && !previous.npmSuppressed : true;
       data.plugins[m.id] = {path: dest, installed: true, enabled, ...options.source ? {source: options.source} : {}}; await save(data);
       return m.id;
@@ -241,7 +248,9 @@ export async function changePlugin(id: string, action: 'enable' | 'disable' | 'r
     const data = state(); const entry = data.plugins[id]; if (!entry) throw new Error('Unknown plugin');
     if (!entry.installed) throw new Error('Plugin is not installed');
     if (action === 'remove' && entry.source?.type === 'npm-global') throw new Error('Disable this plugin in ADP or uninstall it with npm.');
-    data.plugins[id] = {...entry, installed: action !== 'remove', enabled: action === 'enable'};
+    // Keep the preference if a matching global package is rediscovered after removal.
+    const enabled = action === 'remove' && entry.source?.type === 'npm-registry' ? entry.enabled : action === 'enable';
+    data.plugins[id] = {...entry, installed: action !== 'remove', enabled};
     if (action === 'enable') {const manifest = readPlugin(entry.path); if (manifest.id !== id) throw new Error('Plugin ID mismatch');}
     await save(data);
   });
