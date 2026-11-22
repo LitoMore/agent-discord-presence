@@ -14,15 +14,18 @@ export function parseNpmSource(spec: string): string {
   return name;
 }
 
-export async function globalNpmRoot(): Promise<string | undefined> {
-  if (process.env.ADP_NPM_ROOT) return resolve(process.env.ADP_NPM_ROOT);
+function npmCliPaths(): string[] {
   const executables = [process.env.ADP_NODE_HINT, process.execPath].filter((value): value is string => !!value && isAbsolute(value));
   const candidates = [process.env.npm_execpath,
     ...executables.flatMap(node => [join(dirname(node), 'node_modules/npm/bin/npm-cli.js'), join(dirname(node), '../lib/node_modules/npm/bin/npm-cli.js')]),
     '/usr/share/nodejs/npm/bin/npm-cli.js',
     ...(process.env.APPDATA ? [join(process.env.APPDATA, 'npm/node_modules/npm/bin/npm-cli.js')] : [])];
-  for (const candidate of [...new Set(candidates)]) {
-    if (!candidate || basename(candidate) !== 'npm-cli.js') continue;
+  return [...new Set(candidates)].filter((path): path is string => !!path && basename(path) === 'npm-cli.js');
+}
+
+export async function globalNpmRoot(): Promise<string | undefined> {
+  if (process.env.ADP_NPM_ROOT) return resolve(process.env.ADP_NPM_ROOT);
+  for (const candidate of npmCliPaths()) {
     try {
       await access(candidate);
       const {stdout} = await run(process.execPath, [candidate, 'root', '--global'], {windowsHide:true,timeout:2000,maxBuffer:16384});
@@ -33,6 +36,19 @@ export async function globalNpmRoot(): Promise<string | undefined> {
   const fallback = process.platform === 'win32' && process.env.APPDATA
     ? join(process.env.APPDATA, 'npm/node_modules') : resolve(dirname(process.execPath), '../lib/node_modules');
   try {await access(fallback); return fallback;} catch {return;}
+}
+
+export async function npmLatestVersion(spec: string, signal: AbortSignal): Promise<string> {
+  const name = parseNpmSource(spec);
+  for (const path of npmCliPaths()) {
+    try {await access(path);} catch {continue;}
+    const {stdout} = await run(process.execPath, [path, 'view', `${name}@latest`, 'version', '--json', '--prefer-online',
+      '--fetch-retries=0', '--fetch-timeout=3500'], {windowsHide: true, signal, maxBuffer: 16384});
+    const version: unknown = JSON.parse(stdout);
+    if (typeof version !== 'string' || version.length > 256) throw new Error('npm did not return a version');
+    return version;
+  }
+  throw new Error('npm CLI was not found');
 }
 
 async function sourceAt(path: string, expectedName?: string): Promise<Extract<PluginSource, {type:'npm-global'}>> {

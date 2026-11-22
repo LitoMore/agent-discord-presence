@@ -82,6 +82,25 @@ test('GitHub install pins the resolved commit, reports real phases and preserves
   await assert.rejects(installPluginSource('github:owner/repo'), /already installed/);
   assert.equal(await readFile(pluginStatePath(), 'utf8'), before);
   assert.equal((await readdir(join(dir, 'plugins'))).length, 1);
+
+  const changedCommit = 'b'.repeat(40);
+  let checks = 0;
+  globalThis.fetch = async url => {
+    checks++;
+    const endpoint = new URL(url);
+    assert.equal(endpoint.origin + endpoint.pathname, 'https://api.github.com/repos/owner/repo/commits');
+    assert.equal(endpoint.searchParams.get('sha'), 'feature/plugins');
+    return new Response(JSON.stringify([{sha: changedCommit}]));
+  };
+  const refresh = await handleDesktopRequest({action: 'plugin-refresh'});
+  assert.equal(refresh.ok, true);
+  assert.deepEqual(refresh.snapshot.pluginUpdates.orbit, {status: 'available', commit: changedCommit});
+  assert.deepEqual((await handleDesktopRequest({action: 'snapshot'})).snapshot.pluginUpdates, refresh.snapshot.pluginUpdates);
+  assert.equal(checks, 1);
+  assert.equal(await readFile(pluginStatePath(), 'utf8'), before);
+  globalThis.fetch = async () => new Response('', {status: 429});
+  const limited = await handleDesktopRequest({action: 'plugin-refresh'});
+  assert.deepEqual(limited.snapshot.pluginUpdates.orbit, {status: 'failed'});
 });
 
 test('malformed or incompatible packages never register; network errors retain the old catalog', async t => {

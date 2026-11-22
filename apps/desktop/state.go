@@ -90,6 +90,7 @@ type snapshot struct {
 	Agents, Plugins                  []agentDescriptor
 	PluginError                      *string
 	PluginInstall                    *pluginInstallState
+	PluginUpdates                    map[string]pluginUpdate
 	Status                           *status
 	ServiceError, ConfigurationError *string
 	Configuration                    map[string]json.RawMessage

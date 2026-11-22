@@ -13,6 +13,7 @@ import {entryContent} from './integration-config.js';
 import {listAgents, listPlugins, installPlugin, changePlugin, getPlugin, pluginSetup, pluginPolicy} from './agent-plugins.js';
 import {startPluginInstall, cancelPluginInstall, pluginInstallState} from './plugin-install.js';
 import {refreshGlobalNpmPlugins} from './npm-plugins.js';
+import {pluginUpdateSnapshot} from './plugin-updates.js';
 
 const cli = fileURLToPath(new URL('./cli.js', import.meta.url));
 const quote = (s: string) => "'" + s.replaceAll("'", process.platform === 'win32' ? "''" : "'\\''") + "'";
@@ -21,8 +22,8 @@ function scopeAgent(scope: SettingsScope): Agent | undefined {
   if (!listAgents().some(a => a.id === scope)) throw new Error('Unknown settings scope');
   return scope;
 }
-export async function desktopSnapshot(): Promise<DesktopSnapshot> {
-  await refreshGlobalNpmPlugins();
+export async function desktopSnapshot(forcePluginRefresh = false): Promise<DesktopSnapshot> {
+  await refreshGlobalNpmPlugins(forcePluginRefresh);
   let status: ServiceStatus | null = null;
   let serviceError: string | null = null;
   try { status = await request({type: 'status'}, undefined, 1500) as ServiceStatus; }
@@ -34,7 +35,8 @@ export async function desktopSnapshot(): Promise<DesktopSnapshot> {
   try { configuration = loadSettings(); } catch (error) { configurationError = (error as Error).message; }
   let descriptors = listAgents(), plugins: DesktopSnapshot['plugins'] = [], pluginError: string | null = null;
   try {plugins = listPlugins();} catch {pluginError = 'Plugin catalog is invalid. Restore plugins.json to manage plugins.';}
-  return {status, serviceError, configurationError, configuration, agents: descriptors, plugins, pluginError, pluginInstall: pluginInstallState(), effective: resolveSettings(configuration),
+  const pluginUpdates = await pluginUpdateSnapshot(plugins, forcePluginRefresh);
+  return {status, serviceError, configurationError, configuration, agents: descriptors, plugins, pluginError, pluginUpdates, pluginInstall: pluginInstallState(), effective: resolveSettings(configuration),
     agentSettings: Object.fromEntries(descriptors.map(agent => [agent.id, resolveSettings(configuration, agent.id)])) as DesktopSnapshot['agentSettings'],
     configPath: settingsPath(), socketPath: socketPath(), version: '0.0.3'};
 }
@@ -146,6 +148,7 @@ export async function handleDesktopRequest(value: unknown): Promise<DesktopRespo
   try {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected desktop request');
     const message = value as DesktopRequest;
+    if (message.action === 'plugin-refresh') return {ok: true, snapshot: await desktopSnapshot(true)};
     if (message.action === 'plugin-install-start') {
       startPluginInstall(message.source); return {ok: true, snapshot: await desktopSnapshot()};
     }

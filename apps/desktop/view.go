@@ -36,6 +36,7 @@ var icons = map[string]*ui.SVG{
 	"Preferences": tablerIcon("adjustments-horizontal"),
 	"pin":         tablerIcon("pin"),
 	"game":        tablerIcon("device-gamepad"),
+	"refresh":     tablerIcon("refresh"),
 }
 
 var navPages = []string{"Overview", "Agents", "Appearance", "Summaries"}
@@ -370,6 +371,11 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 	ui.Row(c).AlignItems(ui.Center).Gap(12).Margin(0, 0, 14, 0).Children(func() {
 		ui.Text(c, a.t("Your agents")).FontSize(13).FontWeight(600).Grow(1)
 		muted(c, a.t("%d agents", len(a.agents())))
+		refreshLabel := a.t("Refresh plugin list")
+		refresh := ui.Button(c.Key("refresh-plugins"), "").Size(30, 30).Padding(0).Center().Shrink(0).
+			Label(refreshLabel).Tooltip(a.t("Refresh plugins and check for updates")).Disabled(a.busy || a.installingPlugin())
+		refresh.Children(func() { ui.Icon(c, icons["refresh"]).Size(16, 16) })
+		refresh.OnClick(func() { a.dispatch(map[string]any{"action": "plugin-refresh"}, "Plugin list refreshed.") })
 		installLabel := "Install from GitHub or npm…"
 		if a.installingPlugin() {
 			installLabel = "Installation progress…"
@@ -382,6 +388,7 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 	}
 	for _, agent := range a.agents() {
 		id := agent.ID
+		update := a.data.PluginUpdates[id]
 		count := 0
 		for _, s := range a.sessions() {
 			if s.agent() == id {
@@ -394,10 +401,21 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 				ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
 					ui.Text(c, a.agentLabel(id)).FontSize(12).FontWeight(500).SingleLine()
 					source, help := "Bundled", "Included with the app"
-					if agent.Plugin {
-						source, help = "Plugin", "Installed separately"
+					switch agent.Source.Type {
+					case "npm-global":
+						source, help = "npm", "Installed from npm"
+					case "github":
+						source, help = "GitHub", "Installed from GitHub"
+					default:
+						if agent.Plugin {
+							source, help = "Local", "Installed from a local folder"
+						}
 					}
-					muted(c, a.t(source)).FontSize(9).FontWeight(500).Padding(1, 5).Background(t.Surface).Radius(4).Shrink(0).Tooltip(a.t(help))
+					details := a.t(help)
+					if agent.Source.Spec != "" {
+						details += "\n" + agent.Source.Spec
+					}
+					muted(c, a.t(source)).FontSize(9).FontWeight(500).Padding(1, 5).Background(t.Surface).Radius(4).Shrink(0).Tooltip(details)
 				})
 				label := "No sessions detected"
 				if agent.Plugin {
@@ -413,6 +431,18 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 					label = a.t("%d active sessions", count)
 				}
 				muted(c, a.t(label))
+				switch update.Status {
+				case "available":
+					if update.Version != "" {
+						muted(c, a.t("Update available · %s", update.Version)).TextColor(t.Accent)
+					} else {
+						muted(c, a.t("GitHub ref changed · %s", update.Commit[:min(len(update.Commit), 7)])).TextColor(t.Accent)
+					}
+				case "current":
+					muted(c, a.t("No update available"))
+				case "failed":
+					muted(c, a.t("Could not check for updates"))
+				}
 			})
 			ui.Button(c.Key("setup-"+id), a.t("Setup")).Label(a.t("Set up %s", a.agentLabel(id))).FontSize(11).Disabled(a.busy || !agent.Enabled).OnClick(func() {
 				a.dispatch(map[string]any{"action": "integration", "agent": id, "language": a.prefs.Language}, "")

@@ -6,6 +6,59 @@ import (
 	"testing"
 )
 
+func TestAgentsRefreshPluginList(t *testing.T) {
+	for _, language := range []string{languageEnglish, languageChinese} {
+		t.Run(language, func(t *testing.T) {
+			a := fixtureApp()
+			a.page, a.prefs.Language = "Agents", language
+			var requests []map[string]any
+			a.dispatch = func(request map[string]any, _ string) { requests = append(requests, request) }
+			tt := ui.NewTester(a.view, 760, 820)
+			label := a.t("Refresh plugin list")
+			if err := tt.Click(label); err != nil {
+				t.Fatal(err)
+			}
+			if len(requests) != 1 || requests[0]["action"] != "plugin-refresh" {
+				t.Fatalf("refresh request: %#v", requests)
+			}
+			saveTestImage(t, tt, "agents-refresh-"+language+".png")
+
+			a.data.PluginInstall = &pluginInstallState{Phase: "installing"}
+			tt.Frame()
+			_ = tt.Click(label)
+			if len(requests) != 1 {
+				t.Fatal("refresh must wait for the active plugin installation")
+			}
+		})
+	}
+}
+
+func TestAgentsShowsPluginSourcesAndUpdates(t *testing.T) {
+	for _, language := range []string{languageEnglish, languageChinese} {
+		t.Run(language, func(t *testing.T) {
+			a := fixtureApp()
+			a.page, a.prefs.Language = "Agents", language
+			npm := agentDescriptor{ID: "npm-example", Name: "Registry Agent", Installed: true, Enabled: true, Plugin: true}
+			npm.Source.Type, npm.Source.Spec = "npm-global", "npm:@example/registry"
+			github := agentDescriptor{ID: "github-example", Name: "Repository Agent", Installed: true, Enabled: true, Plugin: true}
+			github.Source.Type, github.Source.Spec = "github", "github:example/repository#main"
+			local := agentDescriptor{ID: "local-example", Name: "Local Agent", Installed: true, Enabled: true, Plugin: true}
+			a.data.Agents = append(a.agents(), npm, github, local)
+			a.data.PluginUpdates = map[string]pluginUpdate{
+				npm.ID:    {Status: "available", Version: "1.2.0"},
+				github.ID: {Status: "available", Commit: strings.Repeat("a", 40)},
+			}
+			tt := ui.NewTester(a.view, 760, 1100)
+			for _, label := range []string{"npm", "GitHub", a.t("Local"), a.t("Update available · %s", "1.2.0"), a.t("GitHub ref changed · %s", "aaaaaaa")} {
+				if !tt.HasText(label) {
+					t.Fatalf("missing plugin information: %s", label)
+				}
+			}
+			saveTestImage(t, tt, "agents-plugin-sources-"+language+".png")
+		})
+	}
+}
+
 func TestRemotePluginInstallProgressAndCancellation(t *testing.T) {
 	for _, width := range []int{760, 1120} {
 		for _, language := range []string{languageEnglish, languageChinese} {

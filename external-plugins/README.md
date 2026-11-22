@@ -18,6 +18,12 @@ Removal keeps saved settings and Agent-side files.
 Local folders are imported explicitly. Globally installed npm packages with a valid
 `adp-plugin.json` are discovered automatically, as described below.
 
+Agents shows whether each plugin came from npm, GitHub, or a local folder.
+Refresh the list to check for updates. npm plugins use the configured registry's
+`latest` tag. GitHub plugins check the same repository and ref used at install
+time. The check displays the available version or changed commit without
+downloading or installing an update. A local folder has no remote update check.
+
 **Remove integration…** previews changes to the Agent's configuration.
 Custom files are preserved, and changed files require a fresh preview.
 Packages that declare an event policy support scenario selection and partial

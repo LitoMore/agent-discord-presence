@@ -105,14 +105,19 @@ export async function extractGithubArchive(compressed: Buffer, root: string, sig
     else {await mkdir(join(path, '..'), {recursive: true}); await writeFile(path, entry.data, {flag: 'wx', mode: 0o600});}
   }
 }
-export async function fetchGithubPlugin(spec: string, root: string, signal: AbortSignal,
-  phase: (phase: 'resolving' | 'downloading' | 'validating', bytes?: number, total?: number) => void): Promise<PluginSource> {
+export async function resolveGithubCommit(spec: string, signal: AbortSignal): Promise<{owner: string; repo: string; commit: string}> {
   const {owner, repo, ref} = parseGithubSource(spec);
-  phase('resolving');
   const query = new URLSearchParams({per_page: '1', ...ref ? {sha: ref} : {}});
   const commits = JSON.parse((await download(`https://api.github.com/repos/${owner}/${repo}/commits?${query}`, signal)).toString('utf8')) as {sha?: string}[];
   const commit = Array.isArray(commits) ? commits[0]?.sha : undefined;
   if (!commit || !/^[a-f0-9]{40}$/.test(commit)) throw new Error('GitHub did not return a commit');
+  return {owner, repo, commit};
+}
+
+export async function fetchGithubPlugin(spec: string, root: string, signal: AbortSignal,
+  phase: (phase: 'resolving' | 'downloading' | 'validating', bytes?: number, total?: number) => void): Promise<PluginSource> {
+  phase('resolving');
+  const {owner, repo, commit} = await resolveGithubCommit(spec, signal);
   phase('downloading', 0);
   const archive = await download(`https://codeload.github.com/${owner}/${repo}/tar.gz/${commit}`, signal, (bytes, total) => phase('downloading', bytes, total));
   phase('validating');
