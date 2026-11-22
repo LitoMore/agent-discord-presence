@@ -50,6 +50,7 @@ var chineseMessages = map[string]string{
 	"Cancelling installation…":                  "正在取消安装…",
 	"Installed · waiting for Agent integration": "已安装，等待接入 Agent",
 	"Installed · waiting for Agent activity":    "已安装，等待 Agent 活动",
+	"Waiting for activity":                      "等待 Agent 活动",
 	"Plugin installation failed":                "插件安装失败",
 	"Plugin installation cancelled":             "插件安装已取消",
 	"Cancel installation":                       "取消安装",

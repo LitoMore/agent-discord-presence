@@ -438,19 +438,29 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 				if count > 0 && agent.Enabled && agent.Error == "" {
 					label = a.t("%d active sessions", count)
 				}
-				muted(c, a.t(label))
+				updateText, updateColor := "", t.TextMuted
 				switch update.Status {
 				case "available":
+					updateColor = t.Accent
 					if update.Version != "" {
-						muted(c, a.t("Update available · %s", update.Version)).TextColor(t.Accent)
+						updateText = a.t("Update available · %s", update.Version)
 					} else {
-						muted(c, a.t("GitHub ref changed · %s", update.Commit[:min(len(update.Commit), 7)])).TextColor(t.Accent)
+						updateText = a.t("GitHub ref changed · %s", update.Commit[:min(len(update.Commit), 7)])
 					}
 				case "current":
-					muted(c, a.t("No update available"))
+					updateText = a.t("No update available")
 				case "failed":
-					muted(c, a.t("Could not check for updates"))
+					updateText = a.t("Could not check for updates")
 				}
+				if updateText != "" && label == "Installed · waiting for Agent activity" {
+					label = "Waiting for activity"
+				}
+				ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
+					muted(c, a.t(label)).SingleLine().MinWidth(0)
+					if updateText != "" {
+						muted(c, updateText).SingleLine().MaxWidthPercent(65).Shrink(0).TextColor(updateColor)
+					}
+				})
 			})
 			if agent.Source.Type == "github" && update.Status == "available" && update.Commit != "" {
 				ui.Button(c.Key("update-"+id), a.t("Update")).Label(a.t("Update %s", a.agentLabel(id))).

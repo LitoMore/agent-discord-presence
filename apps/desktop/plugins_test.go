@@ -44,13 +44,31 @@ func TestAgentsShowsPluginSourcesAndUpdates(t *testing.T) {
 			github.Source.Type, github.Source.Spec = "github", "github:example/repository#main"
 			local := agentDescriptor{ID: "local-example", Name: "Local Agent", Installed: true, Enabled: true, Plugin: true}
 			a.data.Agents = append(a.agents(), npm, github, local)
+			var requests []map[string]any
+			a.dispatch = func(request map[string]any, _ string) { requests = append(requests, request) }
+			tt := ui.NewTester(a.view, 760, 1100)
+			rowPositions := func() []float32 {
+				var positions []float32
+				for _, plugin := range []agentDescriptor{npm, github, local} {
+					setup, ok := tt.Find(a.t("Set up %s", plugin.Name))
+					if !ok {
+						t.Fatalf("missing setup button for %s", plugin.Name)
+					}
+					positions = append(positions, setup.Y)
+				}
+				return positions
+			}
+			before := rowPositions()
 			a.data.PluginUpdates = map[string]pluginUpdate{
 				npm.ID:    {Status: "available", Version: "1.2.0"},
 				github.ID: {Status: "available", Commit: strings.Repeat("a", 40)},
 			}
-			var requests []map[string]any
-			a.dispatch = func(request map[string]any, _ string) { requests = append(requests, request) }
-			tt := ui.NewTester(a.view, 760, 1100)
+			tt.Frame()
+			for i, y := range rowPositions() {
+				if y != before[i] {
+					t.Fatalf("update status moved row %d from %g to %g", i, before[i], y)
+				}
+			}
 			for _, label := range []string{"npm", "GitHub", a.t("Local"), a.t("Update available · %s", "1.2.0"), a.t("GitHub ref changed · %s", "aaaaaaa")} {
 				if !tt.HasText(label) {
 					t.Fatalf("missing plugin information: %s", label)
