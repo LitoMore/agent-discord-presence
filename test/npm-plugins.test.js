@@ -4,7 +4,7 @@ import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {parseNpmSource,refreshGlobalNpmPlugins,resolveNpmPlugin} from '../dist/npm-plugins.js';
-import {getPlugin,listPlugins,changePlugin,installPlugin} from '../dist/agent-plugins.js';
+import {getPlugin,listPlugins,changePlugin,installPlugin,pluginStatePath} from '../dist/agent-plugins.js';
 import {installPluginSource} from '../dist/plugin-install.js';
 
 test('npm sources accept package names and scopes without paths or command fragments',()=>{
@@ -36,13 +36,44 @@ test('global npm discovery handles upgrades, user choices and uninstall/reinstal
   await changePlugin('orbit','disable');await refreshGlobalNpmPlugins(true);assert.equal(getPlugin('orbit').enabled,false);
   await packageVersion('1.1.0');await refreshGlobalNpmPlugins(true);
   assert.equal(getPlugin('orbit').manifest.version,'1.1.0');assert.equal(getPlugin('orbit').enabled,false);
-  await changePlugin('orbit','enable');await changePlugin('orbit','remove');await refreshGlobalNpmPlugins(true);assert.equal(getPlugin('orbit'),undefined);
+  await assert.rejects(changePlugin('orbit', 'remove'), /uninstall it with npm/);
+  assert.equal(getPlugin('orbit').enabled, false);
+
+  const catalogPath = pluginStatePath();
+  const legacy = JSON.parse(await readFile(catalogPath, 'utf8'));
+  legacy.plugins.orbit.installed = false;
+  legacy.plugins.orbit.npmSuppressed = true;
+  await writeFile(catalogPath, JSON.stringify(legacy));
+  assert.equal(getPlugin('orbit'), undefined);
+  await refreshGlobalNpmPlugins(true);
+  assert.equal(getPlugin('orbit').enabled, false);
+  assert.equal(JSON.parse(await readFile(catalogPath, 'utf8')).plugins.orbit.npmSuppressed, undefined);
+
   assert.equal((await resolveNpmPlugin('npm:@example/orbit')).root,source);
-  await installPluginSource('npm:@example/orbit');assert.equal(getPlugin('orbit').enabled,true);
   await rm(source,{recursive:true});await refreshGlobalNpmPlugins(true);assert.equal(getPlugin('orbit'),undefined);
-  await packageVersion('1.1.0');await refreshGlobalNpmPlugins(true);assert.equal(getPlugin('orbit').enabled,true);
+  await packageVersion('1.1.0');await refreshGlobalNpmPlugins(true);assert.equal(getPlugin('orbit').enabled,false);
+  await changePlugin('orbit', 'enable');
+  assert.equal(getPlugin('orbit').enabled, true);
+
+  await rm(source,{recursive:true});await refreshGlobalNpmPlugins(true);
+  await packageVersion('1.1.0');
+  await installPluginSource('npm:@example/orbit');assert.equal(getPlugin('orbit').enabled,true);
   // An explicit local package takes precedence over future automatic npm scans.
-  await changePlugin('orbit','remove');await installPlugin(source);
+  await rm(source,{recursive:true});await refreshGlobalNpmPlugins(true);
+  await packageVersion('1.1.0');await installPlugin(source);
   const manual=getPlugin('orbit').root;
   await packageVersion('1.2.0');await refreshGlobalNpmPlugins(true);assert.equal(getPlugin('orbit').root,manual);
+
+  await changePlugin('orbit', 'remove');
+  const github = {type: 'github', spec: 'github:example/orbit', commit: 'a'.repeat(40)};
+  await installPlugin(source, {source: github});
+  await changePlugin('orbit', 'disable');
+  await refreshGlobalNpmPlugins(true);
+  assert.deepEqual(getPlugin('orbit').source, github);
+
+  await changePlugin('orbit', 'remove');
+  await refreshGlobalNpmPlugins(true);
+  const orbit = getPlugin('orbit');
+  assert.equal(orbit.source.type, 'npm-global');
+  assert.equal(orbit.enabled, true);
 });

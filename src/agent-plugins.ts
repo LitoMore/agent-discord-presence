@@ -143,7 +143,7 @@ export function listPlugins(): AgentDescriptor[] {
       }
       return {id, name: m.name, version: m.version, description: m.description, locales: m.locales, icon, enabled: record.enabled && record.installed,
         installed: record.installed, plugin: true, managedIntegration: !!m.integration, source: record.source};
-    } catch (error) { return {id, name: id, plugin: true, installed: record.installed, enabled: false, error: (error as Error).message}; }
+    } catch (error) { return {id, name: id, plugin: true, installed: record.installed, enabled: false, source: record.source, error: (error as Error).message}; }
   });
 }
 export function listAgents(): AgentDescriptor[] {
@@ -197,12 +197,18 @@ export async function installPlugin(source: string, options: {signal?: AbortSign
     const data = state();
     const previous = data.plugins[m.id];
     const npm = options.source?.type === 'npm-global' ? options.source : undefined;
+    const previousNpm = previous?.source?.type === 'npm-global' ? previous.source : undefined;
     if (options.automatic && previous) {
-      if (previous.source?.type !== 'npm-global' || previous.npmSuppressed || previous.source.package !== npm?.package) return m.id;
-      if (previous.installed && previous.source.version === npm?.version && previous.source.path === npm?.path) return m.id;
+      if (previousNpm) {
+        if (!npm || previousNpm.package !== npm.package) return m.id;
+        if (previous.installed && !previous.npmSuppressed && previousNpm.version === npm.version && previousNpm.path === npm.path) return m.id;
+      } else if (previous.installed) return m.id;
     }
     if (Object.values(data.plugins).filter(p => p.installed).length >= 16 && !data.plugins[m.id]?.installed) throw new Error('At most 16 local Agent plugins can be installed');
-    if (previous?.installed && !options.automatic) throw new Error('Plugin is already installed; remove it before installing another copy');
+    if (previous?.installed && !options.automatic) {
+      if (previous.source?.type === 'npm-global') throw new Error('Plugin is already installed through npm. Use Agents to enable it.');
+      throw new Error('Plugin is already installed; remove it before installing another copy');
+    }
     // A unique managed copy survives changes to the selected source directory.
     const dest = join(dirname(pluginStatePath()), 'plugins', `${m.id}-${randomUUID()}`);
     await mkdir(dirname(dest), {recursive: true});
@@ -211,7 +217,10 @@ export async function installPlugin(source: string, options: {signal?: AbortSign
       if (copied.id !== m.id || copied.version !== m.version || copied.name !== m.name) throw new Error('Plugin changed during installation; retry');
       await writeFile(join(dest, '.adp-runtime.json'), JSON.stringify({sdk: new URL('./plugin-sdk.js', import.meta.url).href, config: pluginConfigPath(), socket: socketPath()}));
       options.signal?.throwIfAborted(); options.registering?.();
-      data.plugins[m.id] = {path: dest, installed: true, enabled: options.automatic && previous ? previous.enabled : true, ...options.source ? {source: options.source} : {}}; await save(data);
+      // Older releases hid removed npm plugins. Restore visibility without enabling them.
+      const keepEnabledState = options.automatic && previousNpm;
+      const enabled = keepEnabledState && previous ? previous.enabled && !previous.npmSuppressed : true;
+      data.plugins[m.id] = {path: dest, installed: true, enabled, ...options.source ? {source: options.source} : {}}; await save(data);
       return m.id;
     } catch (error) {await rm(dest, {recursive: true, force: true}); throw error;}
   });
@@ -220,10 +229,10 @@ export async function changePlugin(id: string, action: 'enable' | 'disable' | 'r
   if (!['enable', 'disable', 'remove'].includes(action)) throw new Error('Unknown plugin action');
   if (!validAgentID(id) || Object.hasOwn(builtinNames, id)) throw new Error('Unknown plugin');
   await withPluginLock(async () => {
-    const data = state(); const entry = entries()[id]; if (!entry) throw new Error('Unknown plugin');
+    const data = state(); const entry = data.plugins[id]; if (!entry) throw new Error('Unknown plugin');
     if (!entry.installed) throw new Error('Plugin is not installed');
-    data.plugins[id] = {...entry, installed: action !== 'remove', enabled: action === 'enable',
-      ...entry.source?.type === 'npm-global' && action === 'remove' ? {npmSuppressed: true} : {}};
+    if (action === 'remove' && entry.source?.type === 'npm-global') throw new Error('Disable this plugin in ADP or uninstall it with npm.');
+    data.plugins[id] = {...entry, installed: action !== 'remove', enabled: action === 'enable'};
     if (action === 'enable') {const manifest = readPlugin(entry.path); if (manifest.id !== id) throw new Error('Plugin ID mismatch');}
     await save(data);
   });
@@ -245,7 +254,7 @@ export async function pruneMissingNpmPlugins(): Promise<void> {
     const data = state(); let changed = false;
     for (const record of Object.values(data.plugins)) {
       if (record.source?.type === 'npm-global' && record.installed && !existsSync(join(record.source.path, 'package.json'))) {
-        // Preserve enabled=false across uninstall/reinstall; user removals stay suppressed.
+        // Preserve the user's enabled preference across npm uninstall and reinstall.
         record.installed = false; changed = true;
       }
     }

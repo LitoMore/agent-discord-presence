@@ -11,10 +11,10 @@ directory beside its configuration. Removing the source folder does not break
 an installed package. Restart the presence service after upgrading its runtime,
 then reload the Agent after changing its integration.
 
-Installed plugins appear in the existing Agents list. Their **⋯** menu enables,
-disables or removes the package. Disabling or removing a plugin rejects new
-events, clears its sessions and cancels pending summaries. Removal keeps saved
-settings and Agent-side files. Reinstall by selecting a package folder again.
+Installed plugins appear in the Agents list. Use **⋯** to enable or disable a
+plugin, or to remove a local or GitHub plugin from ADP. Disabling or removing a
+plugin rejects new events, clears its sessions and cancels pending summaries.
+Removal keeps saved settings and Agent-side files.
 Local folders are imported explicitly. Globally installed npm packages with a valid
 `adp-plugin.json` are discovered automatically, as described below.
 
@@ -101,13 +101,15 @@ to npm; ADP does not download registry packages itself or run lifecycle scripts.
 Use `npm install -g PACKAGE@VERSION` to select a release.
 
 A newer valid package version updates the ADP managed copy. Follow Setup again
-and reload the host to adopt its new copy. Disabled packages stay disabled.
-Removing a package from ADP suppresses automatic reimport until an explicit
-installation through the local/npm installer. `npm uninstall -g PACKAGE` makes
-an automatically managed Agent unavailable and its active sessions are cleared;
-settings and host files remain. A later npm reinstall is discovered again unless
-the user previously removed the package from ADP. Explicit local or GitHub
-installations take precedence over automatic npm discovery of the same Agent ID.
+and reload the host to adopt its new copy. Use the Agents menu to enable or
+disable an npm plugin. Disabled plugins stay visible while the package is
+installed, and upgrades and reinstalls preserve that choice. Plugins removed
+from ADP by older versions reappear as disabled when their npm package is found.
+Use `npm uninstall -g PACKAGE` to uninstall the global package. This makes the
+Agent unavailable and clears its active sessions while preserving settings and
+host files. Installed local or GitHub copies take precedence over automatic
+npm discovery of the same Agent ID. Once removed from ADP, the corresponding
+global npm package can be discovered at the next scan.
 
 Set `ADP_NPM_ROOT` to override the global `node_modules` directory, or
 `ADP_NPM_AUTOLOAD=0` to disable discovery. Restart ADP after changing these

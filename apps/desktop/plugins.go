@@ -14,6 +14,7 @@ type agentDescriptor struct {
 	Enabled, Installed, Plugin                  bool
 	ManagedIntegration                          bool
 	Locales                                     map[string]map[string]string
+	Source                                      struct{ Type string }
 }
 type pluginInstallState struct {
 	ID, Spec, Phase, Agent, Error string

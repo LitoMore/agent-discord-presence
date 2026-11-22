@@ -429,7 +429,7 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 					if m.Item(a.t(label)).Chosen() {
 						a.dispatch(map[string]any{"action": action, "agent": id}, "Agent plugin updated.")
 					}
-					if m.Item(a.t("Remove plugin…")).Danger().Chosen() {
+					if agent.Source.Type != "npm-global" && m.Item(a.t("Remove plugin…")).Danger().Chosen() {
 						a.pluginConfirm = id
 					}
 				}

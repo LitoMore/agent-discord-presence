@@ -280,6 +280,32 @@ func TestFreshDesktopHasNoPreinstalledPlugins(t *testing.T) {
 	saveTestImage(t, tt, "agents-no-plugins.png")
 }
 
+func TestNpmPluginCanBeEnabledFromAgents(t *testing.T) {
+	a := fixtureApp()
+	a.page = "Agents"
+	plugin := agentDescriptor{ID: "dimagent", Name: "DimAgent", Installed: true, Plugin: true}
+	plugin.Source.Type = "npm-global"
+	a.data.Agents = append(a.agents(), plugin)
+	var requests []map[string]any
+	a.dispatch = func(request map[string]any, _ string) { requests = append(requests, request) }
+	tt := ui.NewTester(a.view, 760, 820)
+	if !tt.HasText("DimAgent") || !tt.HasText(a.t("Plugin disabled")) {
+		t.Fatal("a disabled npm plugin must remain visible")
+	}
+	if err := tt.Click(a.t("Manage %s integration", "DimAgent")); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem(a.t("Remove plugin…")); err == nil {
+		t.Fatal("npm plugins are uninstalled through npm")
+	}
+	if err := tt.ChooseMenuItem(a.t("Enable plugin")); err != nil {
+		t.Fatal(err)
+	}
+	if len(requests) != 1 || requests[0]["action"] != "plugin-enable" || requests[0]["agent"] != "dimagent" {
+		t.Fatalf("enable request: %#v", requests)
+	}
+}
+
 func TestPolicyPluginOffersPartialIntegrationRemoval(t *testing.T) {
 	a := fixtureApp()
 	a.page = "Agents"
