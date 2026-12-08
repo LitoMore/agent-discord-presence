@@ -15,21 +15,20 @@ export function npmVersionParts(version: string) {
   if (!match || prerelease.some(part => /^0\d+$/.test(part))) throw new Error('Invalid npm version');
   return {core: match.slice(1, 4).map(part => BigInt(part)), prerelease};
 }
-export function parseNpmSource(spec: string): string {
-  const name = spec.slice(4);
-  if (!spec.startsWith('npm:') || !packageName.test(name) || name.length > 214 || name.split('/').some(part => part === '.' || part === '..')) {
-    throw new Error('Use npm:PACKAGE or npm:@SCOPE/PACKAGE for a globally installed plugin');
-  }
-  return name;
+function validPackageName(name: string): boolean {
+  return name.length <= 214 && packageName.test(name);
 }
 
-export function parseRegistryNpmSource(spec: string): {name: string; version?: string} {
-  const prefix = 'npm-registry:';
-  const input = spec.slice(prefix.length), separator = input.lastIndexOf('@');
+type RegistryPackage = {name: string; version?: string};
+
+export function parseRegistryNpmSource(spec: string): RegistryPackage | undefined {
+  const input = spec.replace(/^npm(?:-registry)?:/, '');
+  const separator = input.indexOf('@', 1);
   const name = separator > 0 ? input.slice(0, separator) : input;
   const version = separator > 0 ? input.slice(separator + 1) : undefined;
-  if (!spec.startsWith(prefix) || !packageName.test(name) || name.length > 214) {
-    throw new Error('Use npm-registry:PACKAGE or npm-registry:PACKAGE@VERSION');
+  if (!validPackageName(name) || (version !== undefined && /[/\\]/.test(version))) {
+    if (input === spec) return undefined; // Unprefixed folder paths use the local installer.
+    throw new Error('Use PACKAGE[@VERSION] or npm:PACKAGE[@VERSION]');
   }
   if (version !== undefined) npmVersionParts(version);
   return {name, version};
@@ -73,8 +72,8 @@ async function npmCommand(args: string[], signal: AbortSignal) {
 }
 
 export async function npmLatestVersion(name: string, signal: AbortSignal): Promise<string> {
-  const target = parseNpmSource(`npm:${name}`);
-  const {stdout} = await npmCommand(['view', `${target}@latest`, 'version', '--json', '--prefer-online',
+  if (!validPackageName(name)) throw new Error('Invalid npm plugin package name');
+  const {stdout} = await npmCommand(['view', `${name}@latest`, 'version', '--json', '--prefer-online',
     '--fetch-retries=0', '--fetch-timeout=3500'], signal);
   const version: unknown = JSON.parse(stdout);
   if (typeof version !== 'string' || version.length > 256) throw new Error('npm did not return a version');
@@ -92,14 +91,13 @@ async function packageAt(path: string, expectedName?: string): Promise<{name: st
   return {name: pkg.name, version: manifest.version};
 }
 
-async function sourceAt(path: string, expectedName?: string): Promise<Extract<PluginSource, {type:'npm-global'}>> {
-  const {name, version} = await packageAt(path, expectedName);
+async function sourceAt(path: string): Promise<Extract<PluginSource, {type:'npm-global'}>> {
+  const {name, version} = await packageAt(path);
   return {type:'npm-global',spec:`npm:${name}`,package:name,version,path};
 }
 
-export async function fetchRegistryPlugin(spec: string, root: string, signal: AbortSignal,
+export async function fetchRegistryPlugin({name, version: requested}: RegistryPackage, root: string, signal: AbortSignal,
   phase: (phase: 'downloading' | 'validating') => void, updateVersion?: string): Promise<RegistryPluginSource> {
-  const {name, version: requested} = parseRegistryNpmSource(spec);
   const target = updateVersion ?? requested;
   if (updateVersion !== undefined) npmVersionParts(updateVersion);
   phase('downloading');
@@ -125,16 +123,6 @@ export async function fetchRegistryPlugin(spec: string, root: string, signal: Ab
   const {version} = await packageAt(root, name);
   if (target !== undefined && version !== target) throw new Error('npm returned a different package version.');
   return {type: 'npm-registry', spec: `npm-registry:${name}`, package: name, version};
-}
-export async function resolveNpmPlugin(spec: string): Promise<{root:string; source:PluginSource}> {
-  const name = parseNpmSource(spec), root = await globalNpmRoot();
-  if (!root) throw new Error('Unable to find the global npm directory. Install npm or set ADP_NPM_ROOT.');
-  const path = join(root, ...name.split('/'));
-  try {return {root:path,source:await sourceAt(path,name)};}
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new Error('Global npm plugin not found. Run npm install -g PACKAGE first.');
-    throw error;
-  }
 }
 
 const refreshes = new Map<string, {at:number; pending?:Promise<void>}>();

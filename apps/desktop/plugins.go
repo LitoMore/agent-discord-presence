@@ -59,7 +59,7 @@ func (a *nativeApp) pluginInstallDialog(c *ui.Context) {
 			if showSource {
 				caption := ui.Text(c, a.t("Plugin source")).FontSize(12)
 				ui.TextInput(c, &a.pluginSource).LabelledBy(caption).Placeholder("PACKAGE[@VERSION] or github:OWNER/REPO#REF").MaxLength(4096).FillWidth().Disabled(a.busy || a.installingPlugin())
-				muted(c, a.t("Enter an npm package name to install it in ADP. Use npm:PACKAGE to import a global package.")).FontSize(11)
+				muted(c, a.t("PACKAGE and npm:PACKAGE both install from the npm registry.")).FontSize(11)
 				muted(c, a.t("Installing the same npm package in ADP switches its source and keeps its settings and enablement.")).FontSize(11)
 			}
 			if a.data != nil && a.data.PluginInstall != nil && a.data.PluginInstall.ID != a.pluginSourcePreviousJob {
@@ -75,7 +75,7 @@ func (a *nativeApp) pluginInstallDialog(c *ui.Context) {
 						a.pluginSourceError = ""
 						source := strings.TrimSpace(a.pluginSource)
 						if !strings.ContainsRune(source, ':') {
-							source = "npm-registry:" + source
+							source = "npm:" + source
 						} else if !remotePluginSource(source) {
 							a.pluginSourceError = "Enter an npm package name or github:OWNER/REPO[#REF]."
 							return
@@ -99,9 +99,7 @@ func (a *nativeApp) pluginInstallProgress(c *ui.Context) {
 		labels["installing"], labels["cancelling"] = "Updating plugin…", "Cancelling update…"
 		labels["failed"], labels["cancelled"] = "Plugin update failed", "Plugin update cancelled"
 	}
-	if strings.HasPrefix(s.Spec, "npm:") {
-		labels["resolving"] = "Finding global npm package…"
-	} else if strings.HasPrefix(s.Spec, "npm-registry:") {
+	if strings.HasPrefix(s.Spec, "npm:") || strings.HasPrefix(s.Spec, "npm-registry:") {
 		labels["resolving"] = "Preparing npm download…"
 	}
 	ui.Column(c.Key("plugin-install-progress")).Gap(8).Padding(12).Background(c.Theme().Surface).Radius(7).Margin(0, 0, 16, 0).Children(func() {

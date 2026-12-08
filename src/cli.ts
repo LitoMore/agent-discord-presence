@@ -25,8 +25,8 @@ const help = `agent-discord-presence
   uninstall AGENT           Remove Presence hooks or a plugin/extension entry
   uninstall AGENT --dry-run Preview removal without changing any files
   setup [AGENT]             Configure events (interactive by default)
-  plugin install SOURCE     Install github:OWNER/REPO[#REF], npm-registry:PACKAGE[@VERSION], or a local folder
-                            Use npm:PACKAGE to import a globally installed package
+  plugin install SOURCE     Install PACKAGE[@VERSION] or npm:PACKAGE[@VERSION] from the npm registry
+                            Also accepts github:OWNER/REPO[#REF] or a local path such as ./folder
   plugin update AGENT       Update an ADP-managed npm or GitHub plugin
   events AGENT              List supported events and dependencies
   scenarios AGENT           List activity scenarios and their event combinations

@@ -136,14 +136,15 @@ func TestRemotePluginInstallProgressAndCancellation(t *testing.T) {
 			if err := tt.Click(a.t("Plugin source")); err != nil {
 				t.Fatal(err)
 			}
+			const npmPackage = "@example/adp-plugin-demo@1.0.0"
 			source := "github:owner/repo#feature/plugins"
 			if language == languageChinese {
-				source = "npm:@example/agent-plugin"
+				source = "npm:" + npmPackage
 			}
 			expected := source
 			if width == 1120 {
-				source = "@example/agent-plugin@1.0.0"
-				expected = "npm-registry:" + source
+				source = npmPackage
+				expected = "npm:" + npmPackage
 			}
 			tt.Type(source)
 			if err := tt.Click(a.t("Install plugin")); err != nil {
@@ -151,6 +152,13 @@ func TestRemotePluginInstallProgressAndCancellation(t *testing.T) {
 			}
 			if len(requests) != 1 || requests[0]["action"] != "plugin-install-start" || requests[0]["source"] != expected {
 				t.Fatalf("install request: %#v", requests)
+			}
+			if strings.HasPrefix(expected, "npm:") {
+				a.data.PluginInstall = &pluginInstallState{ID: "download-one", Spec: expected, Phase: "resolving"}
+				tt.Frame()
+				if !tt.HasText(a.t("Preparing npm download…")) {
+					t.Fatalf("missing registry download progress for %s", source)
+				}
 			}
 			a.data.PluginInstall = &pluginInstallState{ID: "download-one", Spec: "github:owner/repo#" + strings.Repeat("a", 240), Phase: "downloading", Bytes: 1024, Total: 2048}
 			tt.Frame()

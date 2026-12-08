@@ -3,19 +3,22 @@ import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {parseNpmSource,parseRegistryNpmSource,refreshGlobalNpmPlugins,resolveNpmPlugin} from '../dist/npm-plugins.js';
+import {parseRegistryNpmSource,refreshGlobalNpmPlugins} from '../dist/npm-plugins.js';
 import {getPlugin,listPlugins,changePlugin,installPlugin,pluginStatePath} from '../dist/agent-plugins.js';
-import {installPluginSource} from '../dist/plugin-install.js';
 import {handleDesktopRequest} from '../dist/desktop.js';
 
-test('npm sources accept package names and scopes without paths or command fragments',()=>{
-  assert.equal(parseNpmSource('npm:@example/agent-plugin'),'@example/agent-plugin');
-  assert.equal(parseNpmSource('npm:agent-plugin'),'agent-plugin');
-  for(const spec of ['npm:../plugin','npm:@scope/../plugin','npm:pkg@latest','npm:pkg;echo','npm:https://example.com/plugin','npm:']) assert.throws(()=>parseNpmSource(spec));
-  assert.deepEqual(parseRegistryNpmSource('npm-registry:@example/agent-plugin@0.2.0'), {name: '@example/agent-plugin', version: '0.2.0'});
-  assert.deepEqual(parseRegistryNpmSource('npm-registry:agent-plugin'), {name: 'agent-plugin', version: undefined});
-  for (const spec of ['npm-registry:../pkg', 'npm-registry:--global', 'npm-registry:pkg@file:../other', 'npm-registry:pkg@^1.0.0', 'npm-registry:pkg@']) {
-    assert.throws(() => parseRegistryNpmSource(spec));
+test('bare, npm: and legacy npm-registry: specs resolve to the same registry package and version', () => {
+  for (const prefix of ['', 'npm:', 'npm-registry:']) {
+    assert.deepEqual(parseRegistryNpmSource(prefix + 'foo'), {name: 'foo', version: undefined});
+    assert.deepEqual(parseRegistryNpmSource(prefix + '@example/foo@0.2.0'), {name: '@example/foo', version: '0.2.0'});
+  }
+  for (const path of ['./foo', 'folder@v1/plugin', 'folder@v1\\plugin']) {
+    assert.equal(parseRegistryNpmSource(path), undefined);
+  }
+  for (const prefix of ['npm:', 'npm-registry:']) {
+    for (const invalid of ['', '../pkg', '@scope/../pkg', '--global', 'pkg;echo', 'pkg@file:../other', 'pkg@^1.0.0', 'pkg@latest', 'pkg@', 'https://example.com/pkg']) {
+      assert.throws(() => parseRegistryNpmSource(prefix + invalid));
+    }
   }
 });
 
@@ -81,15 +84,11 @@ test('global npm discovery handles upgrades, user choices and uninstall/reinstal
   assert.deepEqual(restored.snapshot.pluginUpdates.orbit, {status: 'current'});
   assert.equal(JSON.parse(await readFile(catalogPath, 'utf8')).plugins.orbit.npmSuppressed, undefined);
 
-  assert.equal((await resolveNpmPlugin('npm:@example/orbit')).root,source);
   await rm(source,{recursive:true});await refreshGlobalNpmPlugins(true);assert.equal(getPlugin('orbit'),undefined);
   await packageVersion('1.1.0');await refreshGlobalNpmPlugins(true);assert.equal(getPlugin('orbit').enabled,false);
   await changePlugin('orbit', 'enable');
   assert.equal(getPlugin('orbit').enabled, true);
 
-  await rm(source,{recursive:true});await refreshGlobalNpmPlugins(true);
-  await packageVersion('1.1.0');
-  await installPluginSource('npm:@example/orbit');assert.equal(getPlugin('orbit').enabled,true);
   // An explicit local package takes precedence over future automatic npm scans.
   await rm(source,{recursive:true});await refreshGlobalNpmPlugins(true);
   await packageVersion('1.1.0');await installPlugin(source);

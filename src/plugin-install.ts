@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {installPlugin, type ManagedPluginInstallation, type PluginSource} from './agent-plugins.js';
 import {fetchGithubPlugin, parseGithubSource} from './github-plugin.js';
-import {fetchRegistryPlugin, parseNpmSource, parseRegistryNpmSource, resolveNpmPlugin} from './npm-plugins.js';
+import {fetchRegistryPlugin, parseRegistryNpmSource} from './npm-plugins.js';
 
 export interface PluginInstallState {
   id: string; spec: string; phase: 'resolving' | 'downloading' | 'validating' | 'installing' | 'registering' | 'cancelling' | 'installed' | 'failed' | 'cancelled';
@@ -17,12 +17,12 @@ export function installFinished(state: PluginInstallState): boolean {return ['in
 export function installPluginSource(spec: string, progress: (state: PluginInstallState) => void = () => {}, signal?: AbortSignal,
   update?: ManagedPluginUpdate): Promise<string> {
   if (typeof spec !== 'string' || !spec.trim() || spec.length > 4096) throw new Error('Enter a GitHub or npm source, or select a local plugin folder');
-  if (spec.startsWith('github:')) parseGithubSource(spec);
-  if (spec.startsWith('npm:')) parseNpmSource(spec);
-  if (spec.startsWith('npm-registry:')) parseRegistryNpmSource(spec);
+  const github = spec.startsWith('github:');
+  if (github) parseGithubSource(spec);
+  const npm = github ? undefined : parseRegistryNpmSource(spec);
   const id = randomUUID(), combined = AbortSignal.any([AbortSignal.timeout(120_000), ...signal ? [signal] : []]);
-  const details = {id, spec, ...update && {update: true}};
-  let state: PluginInstallState = {...details, phase: /^(github|npm|npm-registry):/.test(spec) ? 'resolving' : 'validating'};
+  const details = {id, spec: npm && !spec.includes(':') ? `npm:${spec}` : spec, ...update && {update: true}};
+  let state: PluginInstallState = {...details, phase: github || npm ? 'resolving' : 'validating'};
   const report = (phase: PluginInstallState['phase'], extra: Partial<PluginInstallState> = {}) => {
     state = {...details, phase, ...extra}; progress({...state});
   };
@@ -31,14 +31,11 @@ export function installPluginSource(spec: string, progress: (state: PluginInstal
     try {
       report(state.phase); combined.throwIfAborted();
       let source: PluginSource | undefined, root = spec;
-      if (spec.startsWith('github:') || spec.startsWith('npm-registry:')) {
+      if (github || npm) {
         temp = await mkdtemp(join(tmpdir(), 'adp-plugin-')); root = temp;
-        source = spec.startsWith('github:')
-          ? await fetchGithubPlugin(spec, root, combined, (phase, bytes, total) => report(phase, {bytes, total}), update && 'commit' in update ? update.commit : undefined)
-          : await fetchRegistryPlugin(spec, root, combined, report, update && 'version' in update ? update.version : undefined);
-      } else if (spec.startsWith('npm:')) {
-        const installed = await resolveNpmPlugin(spec); root = installed.root; source = installed.source;
-        report('validating');
+        source = npm
+          ? await fetchRegistryPlugin(npm, root, combined, report, update && 'version' in update ? update.version : undefined)
+          : await fetchGithubPlugin(spec, root, combined, (phase, bytes, total) => report(phase, {bytes, total}), update && 'commit' in update ? update.commit : undefined);
       }
       combined.throwIfAborted(); report('installing');
       agent = await installPlugin(root, {signal: combined, source, replacing: update?.replacing, registering: () => report('registering')});

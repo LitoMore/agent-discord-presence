@@ -92,10 +92,16 @@ uninstallation from a host plugin manager follows the package's instructions.
 
 ## Install from an npm registry
 
-Enter `PACKAGE` or `PACKAGE@VERSION` in **Agents → Install from GitHub or npm…**.
-The CLI supports `adp plugin install npm-registry:PACKAGE[@VERSION]` and
-`adp plugin update AGENT`. Without an explicit version the installer uses
-`latest`. Subsequent update checks use `latest` for both forms.
+In **Agents → Install from GitHub or npm…** or with `adp plugin install`,
+`PACKAGE` and `npm:PACKAGE` both install from the configured npm registry.
+Either form accepts scoped names and an optional exact version, such as
+`npm:@scope/adp-plugin-orbit@1.0.0`. The installer uses the `latest` tag when
+you omit the version. Use `adp plugin update AGENT` to update to `latest`.
+The earlier `npm-registry:PACKAGE[@VERSION]` syntax also works.
+
+When publishing a plugin, use the `adp-plugin-` prefix for its npm package
+name, such as `adp-plugin-orbit` or `@scope/adp-plugin-orbit`. This convention
+makes plugins easier to spot in `npm list -g --depth=0`.
 
 ADP uses the available npm CLI and its registry configuration to download the
 self-contained package archive. It validates the archive and copies the package
@@ -108,7 +114,8 @@ with the same enablement preference.
 
 ## Global npm packages
 
-Install a self-contained plugin package using `npm install -g PACKAGE`. ADP
+Install a self-contained plugin package using `npm install -g PACKAGE` or
+`npm install -g PACKAGE@VERSION` for a specific release. ADP
 checks the active npm global directory at startup and approximately every ten
 seconds while the service or desktop is running. Only packages containing a
 valid root `adp-plugin.json` are considered; scoped npm packages are supported.
@@ -118,10 +125,6 @@ ADP creates a managed copy and supplies its SDK binding, then lists the Agent
 as an enabled Plugin. It never executes the package entry during discovery.
 Follow Setup for the host-side installation and reload steps. Native host
 installation remains a separate operation.
-
-`adp plugin install npm:PACKAGE` (or `npm:@SCOPE/PACKAGE`) explicitly imports a
-package already installed globally. Use `npm install -g PACKAGE@VERSION` to
-install a specific release globally.
 
 A newer valid package version updates the ADP managed copy. Follow Setup again
 and reload the host to adopt its new copy. Use the Agents menu to enable or

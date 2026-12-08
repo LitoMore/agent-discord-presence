@@ -179,7 +179,7 @@ test('GitHub updates install the checked commit and keep the existing plugin on 
   assert.equal((await handleDesktopRequest({action: 'snapshot'})).snapshot.pluginUpdates.orbit, undefined);
 });
 
-test('ADP installs and updates registry packages without changing global npm packages', async t => {
+test('bare and npm: installs use the registry and preserve global npm packages across updates', async t => {
   const dir = await fixture(t);
   const name = '@example/orbit', packagePath = join(dir, 'global', ...name.split('/'));
   const spec = `npm-registry:${name}`;
@@ -227,7 +227,7 @@ test('ADP installs and updates registry packages without changing global npm pac
   const settings = '{"agents":{"orbit":{"customPrompt":"My plugin settings"}}}';
   await writeFile(join(dir, 'config.json'), settings);
 
-  assert.equal((await handleDesktopRequest({action: 'plugin-install-start', source: `${spec}@1.0.0`})).ok, true);
+  assert.equal((await handleDesktopRequest({action: 'plugin-install-start', source: `npm:${name}@1.0.0`})).ok, true);
   assert.equal((await settled()).phase, 'installed');
   const managed = getPlugin('orbit');
   assert.deepEqual(managed.source, {type: 'npm-registry', spec, package: name, version: '1.0.0'});
@@ -268,6 +268,10 @@ test('ADP installs and updates registry packages without changing global npm pac
   assert.equal(fromGlobal.source.type, 'npm-global');
   assert.equal(fromGlobal.enabled, false);
   assert.equal((await handleDesktopRequest({...update, version: latest})).ok, false);
+
+  await promisify(execFile)(process.execPath, [cli, 'plugin', 'install', name]);
+  assert.deepEqual(getPlugin('orbit').source, {...managed.source, version: latest});
+  assert.equal(await readFile(join(packagePath, 'adp-plugin.json'), 'utf8'), manifest(globalVersion));
 });
 
 test('archive extraction rejects traversal, links, duplicate paths, truncation and resource overflows', async t => {
@@ -341,10 +345,11 @@ test('catalog lock prevents overlapping CLI and desktop writes and releases afte
   assert.equal(getPlugin('local').enabled, false);
 });
 
-test('CLI installs a local plugin and prints the next host setup step', async t => {
+test('CLI installs an explicit relative plugin folder and prints the next host setup step', async t => {
   const dir = await fixture(t), source = join(dir, 'local'); await mkdir(source);
   await writeFile(join(source, 'adp-plugin.json'), JSON.stringify({apiVersion: 1, id: 'local', name: 'Local', version: '1.0.0', setup: {kind: 'manual', instructions: 'Load the Local extension.'}}));
-  const child = spawn(process.execPath, ['dist/cli.js', 'plugin', 'install', source]);
+  const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
+  const child = spawn(process.execPath, [cli, 'plugin', 'install', './local'], {cwd: dir});
   let out = '', err = ''; child.stdout.on('data', d => out += d); child.stderr.on('data', d => err += d);
   const code = await new Promise(resolve => child.on('close', resolve));
   assert.equal(code, 0, err); assert.match(out, /Installed local/); assert.match(out, /Load the Local extension/);

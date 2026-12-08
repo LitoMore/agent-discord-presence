@@ -78,9 +78,11 @@ Core agents, including Pi, retain their built-in integrations. The **⋯**
 menu distinguishes removing a plugin from removing its Agent-side integration.
 See [the external plugin guide](../../external-plugins/README.md).
 
-Global npm Agent packages are detected automatically on startup and during
-regular refreshes. Install a package with `npm install -g PACKAGE`, then use
-its Setup action for host integration. In **Install from GitHub or npm…**, enter
-`PACKAGE` or `PACKAGE@VERSION` to install directly from the npm registry, or use
-`npm:PACKAGE` to explicitly import an already installed global package. Refresh
-Agents to check for updates, then use **Update** for ADP-managed npm plugins.
+In **Install from GitHub or npm…**, enter `PACKAGE` or `npm:PACKAGE` to install
+the same plugin from the npm registry. Either form accepts an optional
+`@VERSION`. Refresh Agents to check for updates, then use **Update** for
+ADP-managed npm plugins.
+
+ADP automatically discovers plugins installed with `npm install -g PACKAGE`
+on startup and during regular refreshes. Once the plugin appears in Agents,
+use its **Setup** action for host integration.
