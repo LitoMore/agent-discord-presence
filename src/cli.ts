@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {agentKnown, pluginPolicy} from './agent-plugins.js';
 import {parseArgs} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {startDaemon} from './daemon.js';
@@ -9,6 +10,7 @@ import {catalogFor, selectEvents, scenariosFor} from './integration-events.js';
 import {eventFlags, runManagement} from './setup-cli.js';
 import {entryContent} from './integration-config.js';
 import {nodeCommand} from './node-runtime.js';
+import {refreshGlobalNpmPlugins} from './npm-plugins.js';
 const help = `agent-discord-presence
 
   start                     Run the shared Discord presence service
@@ -23,6 +25,9 @@ const help = `agent-discord-presence
   uninstall AGENT           Remove Presence hooks or a plugin/extension entry
   uninstall AGENT --dry-run Preview removal without changing any files
   setup [AGENT]             Configure events (interactive by default)
+  plugin install SOURCE     Install PACKAGE[@VERSION] or npm:PACKAGE[@VERSION] from the npm registry
+                            Also accepts github:OWNER/REPO[#REF] or a local path such as ./folder
+  plugin update AGENT       Update an ADP-managed npm or GitHub plugin
   events AGENT              List supported events and dependencies
   scenarios AGENT           List activity scenarios and their event combinations
   hook codex|claude-code    Receive a lifecycle hook on stdin
@@ -51,8 +56,9 @@ async function main() {
     profile: {type: 'string'}, events: {type: 'string'}, scenarios: {type: 'string'}, 'summary-triggers': {type: 'string'}, interactive: {type: 'boolean', short: 'i'},
   }});
   const [command, argument] = positionals;
+  if (command && !values.help && command !== 'hook' && command !== 'plugin') await refreshGlobalNpmPlugins();
   const agent = values.agent as Agent | undefined;
-  if (agent !== undefined && (!agents.includes(agent) || !((command === 'config' && ['show', 'set', 'unset'].includes(argument)) || (command === 'preset' && argument === 'apply')))) throw new Error('Use --agent with config show/set/unset or preset apply and a supported agent name');
+  if (agent !== undefined && (!agentKnown(agent) || !((command === 'config' && ['show', 'set', 'unset'].includes(argument)) || (command === 'preset' && argument === 'apply')))) throw new Error('Use --agent with config show/set/unset or preset apply and a supported agent name');
   if (values.socket) process.env.AGENT_PRESENCE_SOCKET = values.socket;
   if (!command || values.help) { console.log(help); return; }
   if (values.background && command !== 'start') throw new Error('--background is only available for start');
@@ -62,6 +68,42 @@ async function main() {
   if (values.profile !== undefined && command !== 'setup' && !generator) throw new Error('--profile is only available for setup or config AGENT');
   if (values.interactive && !['setup', 'uninstall'].includes(command)) throw new Error('--interactive is only available for setup or uninstall');
   if ((values.scenarios !== undefined || values['summary-triggers'] !== undefined) && command !== 'setup') throw new Error('--scenarios and --summary-triggers are only available for setup');
+  if (command === 'plugin') {
+    if (!['install', 'update'].includes(argument) || positionals.length !== 3) throw new Error('Use plugin install SOURCE or plugin update AGENT');
+    const {installPluginSource} = await import('./plugin-install.js');
+    const {getPlugin, pluginSetup} = await import('./agent-plugins.js');
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    process.on('SIGINT', cancel); process.on('SIGTERM', cancel);
+    let previous = '', reportedAt = 0;
+    try {
+      let spec = positionals[2];
+      let update;
+      if (argument === 'update') {
+        const plugin = getPlugin(spec);
+        if (plugin?.source?.type !== 'github' && plugin?.source?.type !== 'npm-registry') {
+          throw new Error('Only GitHub and ADP-managed npm plugins can be updated here.');
+        }
+        const {checkPluginUpdate, managedPluginUpdate} = await import('./plugin-updates.js');
+        const available = await checkPluginUpdate(plugin.source, controller.signal);
+        controller.signal.throwIfAborted();
+        if (available.status === 'failed') throw new Error('Could not check for updates');
+        update = managedPluginUpdate({id: plugin.id, root: plugin.root, source: plugin.source}, available);
+        if (!update) {console.log(`${plugin.id} is up to date.`); return;}
+        spec = plugin.source.spec;
+      }
+      const id = await installPluginSource(spec, state => {
+        if (state.phase !== previous || (state.phase === 'downloading' && Date.now() - reportedAt >= 1000)) {
+          const bytes = state.bytes ? ` (${Math.ceil(state.bytes / 1024)} KB${state.total ? ` / ${Math.ceil(state.total / 1024)} KB` : ''})` : '';
+          console.error(`Plugin: ${state.phase}${bytes}`); reportedAt = Date.now();
+        }
+        if (state.phase === 'installed' && state.error) console.error(state.error);
+        previous = state.phase;
+      }, controller.signal, update);
+      console.log(`${update ? 'Updated' : 'Installed'} ${id}. Waiting for the Agent integration.\n${pluginSetup(id)?.content ?? ''}`);
+    } finally {process.off('SIGINT', cancel); process.off('SIGTERM', cancel);}
+    return;
+  }
   if (command === 'scenarios') {
     if (positionals.length !== 2) throw new Error('Use scenarios AGENT');
     for (const s of scenariosFor(argument as Agent)) console.log(`${s.id}: ${s.label} — ${s.description}\n  Events: ${s.events.join(', ')}`);
@@ -73,7 +115,7 @@ async function main() {
     return;
   }
   if (command === 'setup' || command === 'uninstall') {
-    if ((argument !== undefined && !agents.includes(argument as Agent)) || positionals.length > 2) throw new Error(`Use ${command} codex|claude-code|opencode|pi|deepseek-harness [--events NAME,...] [--dry-run] [--path FILE]`);
+    if ((argument !== undefined && !agents.includes(argument as Agent) && !pluginPolicy(argument)) || positionals.length > 2) throw new Error(`Use ${command} AGENT [--events NAME,...] [--dry-run] [--path FILE]`);
     await runManagement(command, argument, values);
     return;
   }

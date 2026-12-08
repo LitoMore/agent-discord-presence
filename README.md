@@ -79,6 +79,22 @@ See the [usage guide](USAGE.md) for installation, configuration, and operation:
 - [Session selection and lifecycle](USAGE.md#session-selection-and-lifecycle)
 - [Configuration and platform notes](USAGE.md#configuration-and-platform-notes)
 
+## External Agent plugins
+
+Use **Agents → Install local plugin…** in the desktop app to add optional Agent
+packages distributed separately from the app. Core agents, including Pi, retain
+their built-in upstream integrations. No external Agent plugin is installed by default.
+Their metadata, icons and settings scopes come from the installed package.
+
+In **Agents → Install from GitHub or npm…** or with `adp plugin install`, use
+`PACKAGE` or `npm:PACKAGE` to install the same ADP-managed copy from the npm
+registry. Append `@VERSION` to either form for a specific release. Refresh
+Agents to find updates and use **Update** to install them.
+
+ADP automatically discovers global packages installed with `npm install -g PACKAGE`
+when they contain a valid `adp-plugin.json`. See the
+[external plugin guide](external-plugins/README.md) for discovery, updates and removal.
+
 ## License
 
 MIT
