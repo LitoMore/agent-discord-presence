@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "agent-discord-presence",
-  "version": "0.2.0",
+  "version": "0.0.3",
   "description": "Share ChatGPT activity on request and sync Codex activity automatically with trusted hooks.",
   "author": {"name": "LitoMore"},
   "repository": "https://github.com/LitoMore/agent-discord-presence",
