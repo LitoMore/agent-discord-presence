@@ -52,6 +52,12 @@ Once connected, give your agent a task and check Discord for its activity. Run `
 
 Stop the service with `adp stop`; this clears its Discord activity. To run in the foreground instead, use `adp start` and stop it with Ctrl+C. Automatic startup is not configured, so run `adp start -b` again after restarting your computer.
 
+## ChatGPT desktop plugin
+
+Share a public title and optional subtitle from a local ChatGPT desktop thread. Try “Show ‘Planning a trip’ as my ChatGPT activity on Discord.” You can check or clear it from any local thread. Updates happen on request.
+
+The [local plugin preview](USAGE.md#chatgpt-desktop) includes the ADP service and requires Node.js 22+ and a signed-in Discord desktop app. It shares the service with your other agents.
+
 ## Desktop app
 
 A native Go desktop app built with MyGo provides live session selection, per-agent appearance and summary settings, a Discord profile-card preview, and a tray quick panel. Both windows use MyGo's GPU-rendered UI toolkit, with no webview or JavaScript frontend.
@@ -94,6 +100,10 @@ Agents to find updates and use **Update** to install them.
 ADP automatically discovers global packages installed with `npm install -g PACKAGE`
 when they contain a valid `adp-plugin.json`. See the
 [external plugin guide](external-plugins/README.md) for discovery, updates and removal.
+
+## Privacy
+
+See the [privacy policy](PRIVACY.md) for the information shared with Discord and model providers, local storage and how to clear your activity.
 
 ## License
 

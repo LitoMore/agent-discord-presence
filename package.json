@@ -28,6 +28,7 @@
     "prompts",
     "presets.json",
     "README.md",
+    "PRIVACY.md",
     "USAGE.md"
   ],
   "pi": {
@@ -41,6 +42,7 @@
     "desktop:build": "npm run build && go -C apps/desktop tool mygo build",
     "desktop:check": "go -C apps/desktop vet ./...",
     "build": "tsc",
+    "build:chatgpt": "node scripts/build-chatgpt.mjs",
     "check": "tsc --noEmit",
     "test": "npm run build && node --import ./test/isolate-npm-plugins.js --test test/*.test.js",
     "start": "node dist/cli.js start",
@@ -48,6 +50,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.0"
   },
   "dsh": {

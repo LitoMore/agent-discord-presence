@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"image"
 	"image/color"
 	"image/png"
 	"log"
@@ -12,23 +11,13 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// A template uses only alpha. Keep the visor open so the eyes survive at 16 points.
 func trayIcon() []byte {
-	img := image.NewNRGBA(image.Rect(0, 0, 32, 32))
-	ink := color.NRGBA{R: 98, G: 97, B: 215, A: 255}
-	if runtime.GOOS == "darwin" {
-		ink = color.NRGBA{A: 255}
-	}
-	for y := range 32 {
-		for x := range 32 {
-			dx, dy := x-16, y-16
-			radius := dx*dx + dy*dy
-			if radius < 10 || (radius >= 64 && radius <= 100 && (dx < -3 || dx > 3)) || (radius >= 169 && radius <= 210 && (dx < -6 || dx > 6)) {
-				img.SetNRGBA(x, y, ink)
-			}
-		}
-	}
+	mask := mustVector("brand/tray.svg").Image(32, 32, color.Black)
 	var data bytes.Buffer
-	_ = png.Encode(&data, img)
+	if err := png.Encode(&data, mask); err != nil {
+		panic(err)
+	}
 	return data.Bytes()
 }
 

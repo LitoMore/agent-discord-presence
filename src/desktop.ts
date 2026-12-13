@@ -61,6 +61,16 @@ function adapterInstructions(agent: Agent, chinese: boolean, options: SetupOptio
 }
 export function integrationInstructions(agent: Agent, language: 'en' | 'zh-CN' = 'en', options: SetupOptions = {}): IntegrationInstructions {
   const chinese = language === 'zh-CN';
+  if (agent === 'chatgpt') {
+    const content = new URL('../USAGE.md#chatgpt-desktop', import.meta.url).href;
+    const instructions = chinese
+      ? '按照指南在 ChatGPT 桌面端安装插件。在本地对话中按需发布或清除 Discord 动态。'
+      : 'Follow the guide to install the ChatGPT desktop plugin. Publish or clear activity on request in a local thread.';
+    const prompt = chinese
+      ? '请按以下指南帮我配置 ChatGPT 桌面插件并检查连接，不要发布状态。'
+      : 'Help me set up the ChatGPT desktop plugin using this guide and check the connection without publishing an activity.';
+    return {agent, path: '', content, instructions, prompt: prompt + '\n' + content};
+  }
   if (getPlugin(agent)) {
     const plugin = getPlugin(agent)!;
     if (!plugin.enabled) throw new Error('Agent plugin is disabled');
@@ -176,7 +186,7 @@ export async function handleDesktopRequest(value: unknown): Promise<DesktopRespo
       return {ok: true, snapshot: await desktopSnapshot()};
     }
     if (message.action === 'integration') {
-      if (getPlugin(message.agent) && !pluginPolicy(message.agent)) return {ok: true, integration: integrationInstructions(message.agent, message.language)};
+      if (message.agent === 'chatgpt' || (getPlugin(message.agent) && !pluginPolicy(message.agent))) return {ok: true, integration: integrationInstructions(message.agent, message.language)};
       const setupPlan = await planSetup(message.agent, message);
       return {ok: true, setupPlan, integration: integrationInstructions(message.agent, message.language, {events: setupPlan.selectedEvents, summaryTriggers: setupPlan.summaryTriggers, path: setupPlan.kind === 'policy' ? undefined : setupPlan.path})};
     }

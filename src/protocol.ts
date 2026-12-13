@@ -1,4 +1,5 @@
 import {agentEnabled, agentName} from './agent-plugins.js';
+// Agents with configurable lifecycle events. ChatGPT publishes explicitly through its desktop skill.
 export const agents: readonly string[] = ['codex', 'claude-code', 'opencode', 'pi', 'deepseek-harness'];
 export type Agent = string;
 export type State = 'idle' | 'working' | 'waiting' | 'error' | 'closed';

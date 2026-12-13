@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"image/png"
@@ -186,6 +187,22 @@ func TestDraftPreviewPreservesUnicodeAndDoesNotPublish(t *testing.T) {
 	}
 	if renderPreview(nil, p) != nil {
 		t.Fatal("preview invented a session")
+	}
+}
+
+func TestTrayTemplate(t *testing.T) {
+	mask, err := png.Decode(bytes.NewReader(trayIcon()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mask.Bounds().Dx() != 32 || mask.Bounds().Dy() != 32 {
+		t.Fatalf("unexpected tray icon bounds %v", mask.Bounds())
+	}
+	// Template icons use alpha alone. Check that the visor separates the eyes.
+	for x, opaque := range map[int]bool{12: true, 16: false, 20: true} {
+		if _, _, _, alpha := mask.At(x, 19).RGBA(); (alpha > 0x7fff) != opaque {
+			t.Errorf("unexpected tray mask alpha at (%d, 19): %d", x, alpha)
+		}
 	}
 }
 

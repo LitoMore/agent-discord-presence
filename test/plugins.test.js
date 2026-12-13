@@ -27,7 +27,7 @@ async function fixture(t) {
 test('fresh installs keep upstream Pi built in and require explicit installation for external Agents',async t=>{
   await fixture(t);
   assert.deepEqual(listPlugins(),[]);
-  assert.deepEqual(listAgents().map(a=>a.id),['codex','claude-code','opencode','pi','deepseek-harness']);
+  assert.deepEqual(listAgents().map(a=>a.id),['codex','claude-code','opencode','pi','deepseek-harness','chatgpt']);
   assert.throws(()=>parseEvent({version:1,agent:'uninstalled-agent',sessionId:'one',state:'idle',updatedAt:Date.now()}),/Unsupported/);
   assert.equal(parseEvent({version:1,agent:'pi',sessionId:'one',state:'idle',updatedAt:Date.now()}).agent,'pi');
   assert.equal(listAgents().find(a=>a.id==='pi').plugin,false);

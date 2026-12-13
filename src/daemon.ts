@@ -2,7 +2,7 @@ import {createServer, type Socket} from 'node:net';
 import {mkdir, chmod, lstat, unlink} from 'node:fs/promises';
 import {dirname} from 'node:path';
 import {socketPath, request} from './client.js';
-import {SessionStore} from './store.js';
+import {SessionStore, chatgptKey} from './store.js';
 import {DiscordClient, activityFor, type Activity} from './discord.js';
 import {sessionKey} from './protocol.js';
 import {DISCORD_CLIENT_ID} from './constants.js';
@@ -12,12 +12,12 @@ import {buildPresencePrompt} from './prompts.js';
 import {boundedResponse} from './completion.js';
 import {nativeSummarySettings, type NativeSummaryJob} from './native-summary.js';
 import {agentEnabled, agentName} from './agent-plugins.js';
-import {refreshGlobalNpmPlugins} from './npm-plugins.js';
 import type {DiscordProfile} from './desktop-protocol.js';
 export interface Transport {status: string; readonly acknowledged?: boolean; readonly user?: DiscordProfile | null; start(): void; setActivity(activity: Activity | null): void; stop(): void}
 export async function startDaemon(options: {clientId?: string; dryRun?: boolean; path?: string; staleMs?: number;
-  transport?: Transport; log?: (message: string) => void; generate?: Generate; generationTimeoutMs?: number} = {}) {
-  await refreshGlobalNpmPlugins();
+  refreshPlugins?: () => Promise<void>; transport?: Transport; log?: (message: string) => void; generate?: Generate; generationTimeoutMs?: number} = {}) {
+  const {refreshPlugins} = options;
+  await refreshPlugins?.();
   const path = options.path ?? socketPath();
   const log = options.log ?? console.log;
   const clientId = options.clientId ?? DISCORD_CLIENT_ID;
@@ -101,11 +101,24 @@ export async function startDaemon(options: {clientId?: string; dryRun?: boolean;
               !session || session.agent !== 'deepseek-harness' || session.state !== 'idle' || session.generationRevision !== job.revision) throw new Error('Native summary is stale');
           store.setSummary(job.key, message.summary, job.updatedAt, job.startedAt);
         }
+        else if (message.type === 'chatgpt') store.updateChatGPT(message.action, message.summary);
         else if (message.type === 'event') store.update(message.event);
         else if (message.type === 'summary') store.setSummary(message.key, message.summary, message.expectedUpdatedAt, message.expectedStartedAt);
         else if (message.type === 'pin') store.pin(message.key);
         else if (message.type !== 'status') throw new Error('Unknown request type');
         refresh();
+        if (message.type === 'chatgpt') {
+          const session = store.sessions.get(chatgptKey);
+          const selected = !!session && store.select() === session;
+          // Keep other sessions, Discord identity and model settings out of the chat.
+          socket.end(JSON.stringify({
+            ok: true, discord: transport.status, active: !!session, selected,
+            pinnedElsewhere: !!store.pinned && store.pinned !== chatgptKey,
+            acknowledged: selected && transport.acknowledged === true,
+            summary: session?.summary, expiresAt: session && session.lastSeen + store.staleMs,
+          }) + '\n');
+          return;
+        }
         let nativeSummary: NativeSummaryJob | undefined;
         if (message.type === 'event' && message.event.response) {
           const key = sessionKey(message.event);
@@ -150,8 +163,8 @@ export async function startDaemon(options: {clientId?: string; dryRun?: boolean;
   server.on('error', error => log(`Presence service: ${error.message}`));
   transport.start(); refresh();
   const ticker = setInterval(refresh, 1000);
-  const npmTicker = setInterval(() => {void refreshGlobalNpmPlugins();}, 10_000);
-  npmTicker.unref();
+  const npmTicker = refreshPlugins && setInterval(() => {void refreshPlugins();}, 10_000);
+  npmTicker?.unref();
   let closing: Promise<void> | undefined;
   function close(reply?: Socket): Promise<void> {
     return closing ??= (async () => {

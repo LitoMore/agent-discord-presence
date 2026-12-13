@@ -168,7 +168,7 @@ func (a *nativeApp) sidebar(c *ui.Context) {
 	ui.Column(c).Width(184).Shrink(0).Background(background).BorderWidth(0, 1, 0, 0).BorderColor(t.Border).Padding(0, 12, 15, 12).Children(func() {
 		ui.Box(c).Height(44).Shrink(0).DragWindow()
 		ui.Row(c).Gap(10).Padding(18, 7, 30, 7).Children(func() {
-			ui.Box(c).Size(34, 34).Radius(10).Background(t.Accent).Center().Children(func() { ui.Icon(c, icons["radio"]).Size(23, 23).TextColor(t.AccentText) })
+			ui.Image(c, presenceLogo).Size(38, 38).Fit(ui.Contain)
 			ui.Column(c).Gap(2).Children(func() {
 				ui.Text(c, "Presence").FontSize(19).FontWeight(600)
 				ui.Text(c, a.t("STAY IN SYNC")).FontSize(9).LetterSpacing(1.2).TextColor(t.TextMuted)
@@ -482,6 +482,10 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 			ui.Button(c.Key("setup-"+id), a.t("Setup")).Label(a.t("Set up %s", a.agentLabel(id))).FontSize(11).Disabled(a.busy || !agent.Enabled).OnClick(func() {
 				a.dispatch(map[string]any{"action": "integration", "agent": id, "language": a.prefs.Language}, "")
 			})
+			// The ChatGPT desktop app owns installation and removal of its skill.
+			if id == "chatgpt" {
+				return
+			}
 			ui.Button(c.Key("manage-"+id), "⋯").Label(a.t("Manage %s integration", a.agentLabel(id))).Disabled(a.busy).Menu(func(m *ui.Menu) {
 				if (!agent.Plugin || agent.ManagedIntegration) && m.Item(a.t("Remove integration…")).Danger().Chosen() {
 					a.dispatch(map[string]any{"action": "uninstall-preview", "agent": id}, "")
@@ -1094,7 +1098,7 @@ func (a *nativeApp) trayView(c *ui.Context) {
 	c.After(time.Second)
 	ui.Column(c).Fill().Padding(20).Children(func() {
 		ui.Row(c).Gap(8).Margin(0, 0, 24, 0).Children(func() {
-			ui.Icon(c, icons["radio"]).Size(21, 21).TextColor(t.Accent)
+			ui.Image(c, presenceLogo).Size(26, 26).Fit(ui.Contain)
 			ui.Text(c, "Presence").FontSize(15).FontWeight(600).Grow(1)
 			muted(c, a.connection()).FontSize(10)
 		})

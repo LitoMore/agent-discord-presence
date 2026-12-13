@@ -5,3 +5,4 @@ dist/
 apps/desktop/build/
 apps/desktop/.mygo/
 apps/desktop/mygo_*.syso
+/build/chatgpt/

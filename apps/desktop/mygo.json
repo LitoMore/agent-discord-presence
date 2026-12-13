@@ -4,5 +4,6 @@
   "identifier": "com.litomore.agent-discord-presence",
   "version": "0.0.3",
   "out": "build",
+  "icon": "../../assets/logo.png",
   "resources": ["../../dist", "../../prompts", "../../presets.json", "../../package.json", "../../README.md", "../../USAGE.md", "../../plugins"]
 }

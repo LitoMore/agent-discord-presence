@@ -2,11 +2,22 @@ import {parseEvent, sessionKey, type PresenceEvent} from './protocol.js';
 import {parseSummary, type Summary} from './summary.js';
 export interface Session extends PresenceEvent { startedAt: number; lastSeen: number; summary?: Summary; generationRevision: number }
 const priority = {working: 3, waiting: 3, error: 2, idle: 1, closed: 0};
+export const chatgptKey = 'chatgpt:desktop';
 export class SessionStore {
   readonly sessions = new Map<string, Session>();
   private readonly ended = new Map<string, number>();
   pinned: string | null = null;
   constructor(readonly staleMs = 30 * 60_000, private readonly alive = processAlive) {}
+  /** Explicit commands are ordered by the daemon, including a clear and set in the same millisecond. */
+  updateChatGPT(action: unknown, value: unknown, now = Date.now()): void {
+    if (action === 'status') return;
+    if (action !== 'set' && action !== 'clear') throw new Error('Unknown ChatGPT action');
+    const summary = action === 'set' ? parseSummary(value) : undefined;
+    const updatedAt = Math.max(now, (this.ended.get(chatgptKey) ?? -1) + 1, this.sessions.get(chatgptKey)?.updatedAt ?? 0);
+    this.update({version: 1, agent: 'chatgpt', sessionId: 'desktop', state: summary ? 'working' : 'closed', updatedAt}, now);
+    // Publish the complete card in one refresh, without forwarding chat text to a model.
+    if (summary) this.sessions.get(chatgptKey)!.summary = summary;
+  }
   update(value: unknown, now = Date.now()): void {
     const e = parseEvent(value, now);
     const key = sessionKey(e);

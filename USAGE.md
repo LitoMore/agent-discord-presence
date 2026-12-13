@@ -8,6 +8,7 @@
 - [Images and display settings](#images-and-display-settings)
 - [Presence layout and manual summaries](#summary-title-layout)
 - [Connect your agents](#connect-your-agents)
+- [ChatGPT desktop](#chatgpt-desktop)
 - [Choose integration events](#choose-integration-events)
 - [Remove an agent integration](#remove-an-agent-integration)
 - [Session selection](#session-selection-and-lifecycle)
@@ -66,7 +67,7 @@ Ctrl+C in a foreground service terminal also closes it and clears its activity. 
 
 ## Independent configuration for each agent
 
-One daemon accepts Codex, Claude Code, OpenCode, Pi, and DeepSeek Harness sessions concurrently. Install each client's hook/plugin once; incoming events automatically select that agent's settings. Discord shows one selected session at a time, using the existing activity priority and pinning rules.
+One daemon accepts Codex, Claude Code, OpenCode, Pi, DeepSeek Harness and ChatGPT desktop sessions concurrently. Install each client's hook or plugin once. Incoming events select that agent's settings. Discord shows one selected session at a time, using the existing activity priority and pinning rules.
 
 Configuration resolves built-in defaults, shared presets, per-agent presets, explicit shared settings, and explicit `agents` overrides, in that precedence order. Existing flat configuration remains valid. Use `--agent` to change just one client:
 
@@ -345,9 +346,40 @@ Model integrations can import `summaryTarget` and `publishSummary` from `agent-d
 
 ## Connect your agents
 
-Start the shared service before using any adapter. Use one installation method per agent to avoid duplicate hooks. The `config codex|claude-code|opencode|pi` commands only print adapter configuration; `config set` saves this plugin’s summary settings. Generated configuration uses absolute paths to the installed package. On macOS/Linux, hooks resolve Node.js at execution time: `ADP_NODE` overrides everything, followed by `node` on the agent's PATH, then the executable saved during setup. Setup preserves a matching PATH symlink instead of Node's resolved version directory, so installer upgrades do not invalidate that stable entry. This works with official installers and package/version managers without requiring a particular one. The agent must have Node.js 22+ on PATH after a version switch; GUI applications may need restarting to inherit the updated environment. If the package moves, or a saved fallback disappears while the agent has no Node on PATH, rerun setup. Reapplying setup refreshes existing recognized Presence hook commands, preserves their other options and unrelated hooks, and backs up changes.
+Start the shared service before using hook and extension adapters. The ChatGPT desktop plugin can start it on first publication. Use one installation method per agent to avoid duplicate hooks. The `config codex|claude-code|opencode|pi` commands only print adapter configuration; `config set` saves this plugin’s summary settings. Generated configuration uses absolute paths to the installed package. On macOS/Linux, hooks resolve Node.js at execution time: `ADP_NODE` overrides everything, followed by `node` on the agent's PATH, then the executable saved during setup. Setup preserves a matching PATH symlink instead of Node's resolved version directory, so installer upgrades do not invalidate that stable entry. This works with official installers and package/version managers without requiring a particular one. The agent must have Node.js 22+ on PATH after a version switch; GUI applications may need restarting to inherit the updated environment. If the package moves, or a saved fallback disappears while the agent has no Node on PATH, rerun setup. Reapplying setup refreshes existing recognized Presence hook commands, preserves their other options and unrelated hooks, and backs up changes.
 
 For an interactive setup or selective event registration, see [Choose integration events](#choose-integration-events). `adp setup` can apply selected hooks or entry files directly, preserving other integrations and creating a backup before modifying an existing file.
+
+### ChatGPT desktop
+
+The desktop-only plugin is available for local testing. It runs in a local thread with Node.js 22+ on PATH and Discord desktop signed in on the same computer. It has no mobile, remote thread or automatic per-turn integration.
+
+Build the bundled plugin from this repository with `npm ci` and `npm run build:chatgpt`. The build uses `zip` on macOS/Linux and `tar.exe` on Windows. It creates a local marketplace in `build/chatgpt/` and a separate plugin ZIP for distribution. The bundled plugin includes a limited ADP entry point and runs without a global npm install. It can start the shared service and accepts only the ChatGPT activity commands. A service started by the skill uses existing agent registrations and skips discovery of new global npm plugins. Use the full CLI or desktop app to manage integrations.
+
+To try the bundle with the Codex CLI, run these commands from the repository root.
+
+```sh
+codex plugin marketplace add ./build/chatgpt
+codex plugin add agent-discord-presence@adp-local
+```
+
+Alternatively, open the built `build/chatgpt/` folder as a project in ChatGPT desktop. In Work or Codex, open **Plugins**, select the **Agent Discord Presence** local source and install the plugin. Restart the desktop app if needed, then start a new local thread. The repository root also has a source-only marketplace for developers who already have a compatible `adp` on PATH. Choose one source. See [local plugin installation](https://developers.openai.com/plugins/build/plugins).
+
+In a new local thread, type `@` and search for **Agent Discord Presence** or the **Discord Presence** skill. If the picker is unavailable, ask for the plugin by name. Check `codex plugin list --marketplace adp-local --json` for `installed` and `enabled`. A cloud thread cannot run this local plugin.
+
+Try “Show ‘Planning a trip’ with subtitle ‘Kyoto’ as my ChatGPT activity on Discord”, “Check my ChatGPT Discord presence” or “Clear my ChatGPT activity”. You can also run the same actions with the CLI.
+
+```sh
+adp chatgpt set -- 'Planning a trip' 'Kyoto'
+adp chatgpt status
+adp chatgpt clear
+```
+
+Only `set` starts a missing background service. If an older daemon is running, restart it with an updated ADP version when it is safe to interrupt other agents. The skill sends the public title (2–120 characters) and optional subtitle (up to 120 characters) to the local service. It does not forward chat history for automatic summarization. Your display settings and Discord activity sharing settings still apply.
+
+All local threads share `chatgpt:desktop`. Publishing replaces the previous title, keeps the elapsed time and refreshes the working session. A pinned agent retains priority. Check `selected` and `acknowledged` in the status result to distinguish local selection from Discord confirmation. A disconnected client can receive the activity on reconnect.
+
+Closing a thread leaves the activity in place until you clear it or it expires after 30 minutes without a new publication by default (controlled by `start --stale-minutes`). Clear the activity before removing the plugin in ChatGPT. Clearing leaves the shared service and all other sessions running.
 
 ### Codex
 
@@ -545,7 +577,7 @@ Command hooks are short-lived and do not provide a trustworthy host PID, so Code
 | `--socket` / `AGENT_PRESENCE_SOCKET` | Override the local service socket; use the same path in agents and daemon |
 | `DISCORD_IPC_PATH` | Override Discord socket discovery, useful for sandboxed Discord installs |
 | `ADP_NODE` | Override the Node executable used by the desktop app and generated macOS/Linux hook launchers; use an executable path, not a shell command |
-| `--stale-minutes` | Hook inactivity timeout, 1–1440 minutes |
+| `--stale-minutes` | Hook and ChatGPT inactivity timeout, 1–1440 minutes |
 | `--dry-run` | Print activity JSON instead of connecting to Discord |
 
 The runtime has no production npm dependencies. Unix uses a per-user directory and a mode-0600 socket; Windows uses a named pipe. These interfaces are for trusted local processes. Do not expose them directly to the network. macOS/Linux socket transport is covered by automated tests; Windows pipe support needs testing on Windows. The absolute-path hook generator currently targets POSIX shells; use the bundled PATH-based hooks on Windows.
@@ -553,6 +585,8 @@ The runtime has no production npm dependencies. Unix uses a per-user directory a
 SSH, containers, and remote agent services cannot reach the desktop Discord socket automatically. Run the daemon on the desktop and arrange an explicit local socket forwarding mechanism before using remote adapters. That forwarding is outside this first version.
 
 ## Development
+
+The optional [project website](apps/website/) uses Vite, TypeScript and React, with its own dependencies. From the repository root, run `npm --prefix apps/website ci` and `npm --prefix apps/website run dev`. Open the printed URL under `/agent-discord-presence/`. The privacy page at `/agent-discord-presence/privacy/` uses [PRIVACY.md](PRIVACY.md). To build and preview locally, run `npm --prefix apps/website run build` and `npm --prefix apps/website run preview`. Only `apps/website/dist/` contains the generated site. These commands do not deploy to GitHub Pages.
 
 From a source checkout, install dependencies and build:
 
@@ -574,7 +608,7 @@ npm pack --dry-run
 
 Tests cover multi-session arbitration, stale events and leases, protocol validation/privacy, CLI hooks through the real service socket, adapter lifecycle contracts, and a fake Discord server (fragmentation, PING/PONG, acknowledgements, coalescing, reconnection and clearing). Contract tests do not replace live validation inside each agent version.
 
-Run integration tests in an environment that permits local socket listening and connections. The 27 tests pass on Node 26.8.2 on macOS, including background startup and graceful shutdown through the CLI. Live Discord returned the requested custom summary title and acknowledged clearing the activity. A repeatable live check is available (it briefly changes your activity and then clears it):
+Run integration tests in an environment that permits local socket listening and connections. The suite covers background startup and graceful shutdown through the CLI. Live Discord returned the requested custom summary title and acknowledged clearing the activity. A repeatable live check is available (it briefly changes your activity and then clears it):
 
 ```sh
 node scripts/smoke-discord.mjs

@@ -1,0 +1,12 @@
+{
+  "name": "adp-local",
+  "interface": {"displayName": "Agent Discord Presence"},
+  "plugins": [
+    {
+      "name": "agent-discord-presence",
+      "source": {"source": "local", "path": "./plugins/chatgpt/agent-discord-presence"},
+      "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+      "category": "Productivity"
+    }
+  ]
+}

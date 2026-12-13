@@ -1,0 +1,7 @@
+interface:
+  display_name: "Discord Presence"
+  short_description: "Show or clear a ChatGPT activity on Discord"
+  icon_small: "./assets/logo.webp"
+  icon_large: "./assets/logo.webp"
+  brand_color: "#7152DE"
+  default_prompt: "Use $agent-discord-presence:discord-presence to check my ChatGPT activity on Discord."

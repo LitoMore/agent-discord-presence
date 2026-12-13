@@ -18,6 +18,9 @@ const help = `agent-discord-presence
   stop                      Stop the service and clear Discord activity
   start --dry-run            Print activities without connecting to Discord
   status                    Show connection and sessions as JSON
+  chatgpt set -- TOPIC [SUBTITLE]  Publish ChatGPT activity, starting the service if needed
+  chatgpt status            Show only the ChatGPT activity and connection state
+  chatgpt clear             Remove only the ChatGPT activity
   pin AGENT:SESSION_ID      Select one session
   unpin                     Resume automatic selection
   config codex|claude-code  Print hook JSON using this checkout's CLI
@@ -43,7 +46,7 @@ const help = `agent-discord-presence
 
 Options: --path FILE (setup/uninstall), --profile recommended|lightweight, --events NAME,... (setup/uninstall/config), --interactive/-i (setup/uninstall)
          --scenarios NAME,... (setup), --summary-triggers reply,tool (setup; empty disables summaries)
-         --agent NAME (config show/set/unset, preset apply), --client-id ID, --socket PATH, --stale-minutes N (default 30, hooks only)
+         --agent NAME (config show/set/unset, preset apply), --client-id ID, --socket PATH, --stale-minutes N (default 30, hooks and ChatGPT)
 Environment: DISCORD_CLIENT_ID, AGENT_PRESENCE_SOCKET, DISCORD_IPC_PATH, ADP_CONFIG
 `;
 async function main() {
@@ -56,7 +59,7 @@ async function main() {
     profile: {type: 'string'}, events: {type: 'string'}, scenarios: {type: 'string'}, 'summary-triggers': {type: 'string'}, interactive: {type: 'boolean', short: 'i'},
   }});
   const [command, argument] = positionals;
-  if (command && !values.help && command !== 'hook' && command !== 'plugin') await refreshGlobalNpmPlugins();
+  if (command && !values.help && !['hook', 'plugin', 'chatgpt'].includes(command)) await refreshGlobalNpmPlugins();
   const agent = values.agent as Agent | undefined;
   if (agent !== undefined && (!agentKnown(agent) || !((command === 'config' && ['show', 'set', 'unset'].includes(argument)) || (command === 'preset' && argument === 'apply')))) throw new Error('Use --agent with config show/set/unset or preset apply and a supported agent name');
   if (values.socket) process.env.AGENT_PRESENCE_SOCKET = values.socket;
@@ -68,6 +71,12 @@ async function main() {
   if (values.profile !== undefined && command !== 'setup' && !generator) throw new Error('--profile is only available for setup or config AGENT');
   if (values.interactive && !['setup', 'uninstall'].includes(command)) throw new Error('--interactive is only available for setup or uninstall');
   if ((values.scenarios !== undefined || values['summary-triggers'] !== undefined) && command !== 'setup') throw new Error('--scenarios and --summary-triggers are only available for setup');
+  if (command === 'chatgpt') {
+    if (values['dry-run']) throw new Error('Start the service with start --dry-run before previewing ChatGPT activity');
+    const {chatgpt} = await import('./chatgpt.js');
+    console.log(JSON.stringify(await chatgpt(positionals.slice(1))));
+    return;
+  }
   if (command === 'plugin') {
     if (!['install', 'update'].includes(argument) || positionals.length !== 3) throw new Error('Use plugin install SOURCE or plugin update AGENT');
     const {installPluginSource} = await import('./plugin-install.js');
@@ -195,7 +204,7 @@ async function main() {
       console.log(`Presence service started in background (PID ${result.pid}).\nLog: ${result.log}`);
       return;
     }
-    const daemon = await startDaemon({clientId: values['client-id'] ?? process.env.DISCORD_CLIENT_ID,
+    const daemon = await startDaemon({refreshPlugins: refreshGlobalNpmPlugins, clientId: values['client-id'] ?? process.env.DISCORD_CLIENT_ID,
       dryRun: values['dry-run'], staleMs: minutes * 60_000});
     console.log(`Presence service listening at ${daemon.path}`);
     const close = () => { void daemon.close(); };
