@@ -82,6 +82,7 @@ async function inspect(agent: Agent, options: SetupOptions) {
     if (!added.length && !removed.length && before !== undefined && (kind !== 'hooks' || JSON.stringify(JSON.parse(before)) === JSON.stringify(JSON.parse(after!)))) after = before;
   }
   const warnings = selectionWarnings(agent, selected);
+  if (agent === 'codex' && added.length) warnings.push('Skip manual setup if you use the Codex hooks bundled with the ADP plugin.');
   if (summaryTriggers.includes('tool') && !scenariosFor(agent).some(s => s.summaryTrigger === 'tool')) warnings.push('Tool-call summaries are not supported by this adapter.');
   for (const scenario of scenariosFor(agent)) {
     if (scenario.summaryTrigger && summaryTriggers.includes(scenario.summaryTrigger) && !scenario.events.every(id => selected.includes(id))) {

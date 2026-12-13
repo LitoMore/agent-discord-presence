@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {execFile} from 'node:child_process';
+import {exec, execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {stageChatGPT} from '../scripts/stage-chatgpt.mjs';
@@ -11,8 +11,10 @@ import {startDaemon} from '../dist/daemon.js';
 import {request} from '../dist/client.js';
 import {SessionStore, chatgptKey} from '../dist/store.js';
 import {handleDesktopRequest} from '../dist/desktop.js';
+import {hookConfig, hookEvents} from '../dist/adapters/hooks.js';
 
-const exec = promisify(execFile);
+const runFile = promisify(execFile);
+const runCommand = promisify(exec);
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), 'adp-chat-'));
   const path = ipcPath(dir);
@@ -25,19 +27,21 @@ async function fixture(t) {
     await rm(dir, {recursive: true, force: true});
   });
   async function run(...args) {
-    const {stdout} = await exec(process.execPath, ['dist/cli.js', 'chatgpt', ...args], {env});
+    const {stdout} = await runFile(process.execPath, ['dist/cli.js', 'chatgpt', ...args], {env});
     return JSON.parse(stdout);
   }
   return {path, run, dir, env};
 }
 
-test('desktop-only skill is discoverable and has no managed hook setup', async () => {
+test('source plugin exposes the skill and Codex hooks without a separate ChatGPT setup plan', async () => {
   const catalog = JSON.parse(await readFile('.agents/plugins/marketplace.json', 'utf8'));
   const entry = catalog.plugins.find(p => p.name === 'agent-discord-presence');
   const manifest = JSON.parse(await readFile(join(entry.source.path, 'plugin.json'), 'utf8'));
   assert.equal(entry.name, manifest.name);
   assert.equal(manifest.extensions['com.openai'].requires_local_executor, true);
-  assert.equal(manifest.extensions['com.openai'].hooks, undefined);
+  const hooks = manifest.extensions['com.openai'].hooks;
+  assert.equal(hooks, './hooks/hooks.json');
+  assert.deepEqual(JSON.parse(await readFile(join(entry.source.path, hooks), 'utf8')), hookConfig('codex', 'adp'));
   const listing = manifest.extensions['com.openai'].interface;
   assert.ok(listing.displayName.length <= 30 && listing.shortDescription.length <= 30);
   assert.ok(listing.defaultPrompt.length <= 3 && listing.defaultPrompt.every(p => p.length <= 128));
@@ -120,9 +124,12 @@ test('standalone skill starts its bundled service and exposes no unrelated manag
   const plugin = join(dir, 'unpacked plugin');
   await stageChatGPT(plugin);
   const cwd = join(plugin, 'skills/discord-presence');
-  const bundled = (...args) => exec(process.execPath, ['scripts/dist/cli.js', ...args], {cwd, env});
+  const bundled = (...args) => runFile(process.execPath, ['scripts/dist/cli.js', ...args], {cwd, env});
   t.after(async () => {await request({type: 'stop'}, path, 10000).catch(() => {});});
   await assert.rejects(bundled('plugin', 'install', 'unrelated'), /Use chatgpt/);
+  await assert.rejects(bundled('hook', 'claude-code'), /Use chatgpt/);
+  await assert.rejects(bundled('hook', 'codex', 'extra'), /Use chatgpt/);
+  await assert.rejects(bundled('setup', 'codex'), /Use chatgpt/);
   await assert.rejects(bundled('stop'), /Use chatgpt/);
   assert.equal(JSON.parse((await bundled('chatgpt', 'status')).stdout).discord, 'service-stopped');
   const {stdout} = await bundled('chatgpt', 'set', '--', 'A bundled test', 'One session');
@@ -130,4 +137,30 @@ test('standalone skill starts its bundled service and exposes no unrelated manag
   assert.equal((await run('status')).summary.topic, 'A bundled test');
   await bundled('chatgpt', 'clear');
   assert.equal((await run('status')).active, false);
+});
+
+test('bundled hooks report all eight Codex events from an unrelated cwd without a global CLI', async t => {
+  const {path, dir, env} = await fixture(t);
+  const plugin = join(dir, 'installed plugin');
+  await stageChatGPT(plugin);
+  const manifest = JSON.parse(await readFile(join(plugin, 'plugin.json'), 'utf8'));
+  const {hooks} = JSON.parse(await readFile(join(plugin, manifest.extensions['com.openai'].hooks), 'utf8'));
+  assert.deepEqual(Object.keys(hooks), hookEvents.codex);
+  const daemon = await startDaemon({path, dryRun: true, log() {}});
+  t.after(() => daemon.close());
+  const states = {SessionStart: 'idle', UserPromptSubmit: 'working', PreToolUse: 'working',
+    PermissionRequest: 'waiting', PostToolUse: 'working', Stop: 'idle', Interrupt: 'idle', SessionEnd: undefined};
+  for (const [event, state] of Object.entries(states)) {
+    const [{hooks: [handler]}] = hooks[event];
+    assert.equal(handler.command, 'node "${PLUGIN_ROOT}/skills/discord-presence/scripts/dist/cli.js" hook codex');
+    const command = handler.command.replace('${PLUGIN_ROOT}', () => plugin);
+    const previous = daemon.store.sessions.get('codex:example');
+    const result = runCommand(command, {cwd: dir, env: {...env, PLUGIN_ROOT: plugin}});
+    result.child.stdin.end(JSON.stringify({session_id: 'example', hook_event_name: event}));
+    assert.deepEqual(await result, {stdout: '', stderr: ''});
+    const session = daemon.store.sessions.get('codex:example');
+    assert.notEqual(session, previous, event);
+    assert.equal(session?.state, state, event);
+  }
+  assert.equal(daemon.store.sessions.size, 0);
 });

@@ -7,6 +7,8 @@ Use a locally executing desktop thread with Node.js 22+ and Discord desktop sign
 
 Resolve the script path against the installed directory containing this SKILL.md, regardless of the current project. In a source-only install without `scripts/dist/cli.js`, use a compatible installed `adp` in place of `node scripts/dist/cli.js`.
 
+The plugin also supplies eight optional Codex hooks for automatic updates. They run independently of this skill once trusted in Codex and require a running ADP service. Use only one set of ADP hooks per event. The ChatGPT status and clear commands apply only to the shared ChatGPT activity.
+
 - Check with `node scripts/dist/cli.js chatgpt status`. This is also the default for an ambiguous request to check the integration.
 - Publish or replace with `node scripts/dist/cli.js chatgpt set -- 'Public title' 'Optional subtitle'`. Pass the text as literal arguments, escaping quotes for the local shell. A title is 2–120 characters and a subtitle is at most 120. Publishing starts the shared background service if needed.
 - Clear with `node scripts/dist/cli.js chatgpt clear`. All local ChatGPT threads share one activity. Never stop the shared service or unpin another agent to clear it.

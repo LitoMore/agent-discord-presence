@@ -131,8 +131,8 @@ function Home() {
       <div>
         <details><summary>What can my friends see?</summary><p>Your selected activity can include a title, details, images and elapsed time. Discord activity sharing settings determine visibility. Use the <a href={docs + '#summary-title-layout'}>display settings</a> to choose what appears.</p></details>
         <details><summary>What happens when I use multiple agents?</summary><p>ADP shows one session at a time. Active work takes priority over idle sessions, and you can pin a session from the desktop app or CLI.</p></details>
-        <details><summary>Does ChatGPT update my status automatically?</summary><p>The desktop plugin shares a title only when you ask. All local threads share one activity. Clear it by asking ChatGPT, or let it expire after 30 minutes by default. Coding agent hooks run separately.</p></details>
-        <details><summary>Does my chat history leave my computer?</summary><p>The ChatGPT plugin sends just the chosen title and subtitle to ADP. Coding agents with automatic summaries enabled can send up to 4,000 characters of an assistant reply to your configured model. <a href="privacy/">Read the privacy policy</a>.</p></details>
+        <details><summary>Does ChatGPT update my status automatically?</summary><p>The ChatGPT skill shares a title on request. All local threads share one activity, which expires after 30 minutes by default. The plugin also includes eight optional Codex hooks for automatic updates. Trust only one set of ADP hooks in Codex to avoid duplicate updates.</p></details>
+        <details><summary>Does my chat history leave my computer?</summary><p>The ChatGPT skill sends the chosen title and subtitle to ADP. Trusted Codex hooks and other coding agent integrations can send up to 4,000 characters of an assistant reply to your configured model when automatic summaries are enabled. <a href="privacy/">Read the privacy policy</a>.</p></details>
       </div>
     </section>
   </Layout>;

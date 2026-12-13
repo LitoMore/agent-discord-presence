@@ -1,10 +1,12 @@
-// The desktop skill only needs the ChatGPT commands and its detached service.
+// Expose only the desktop skill, its detached service and the bundled Codex hooks.
 import {parseArgs} from 'node:util';
+import {runHook} from './adapters/hooks.js';
 import {chatgpt} from './chatgpt.js';
 import {startDaemon} from './daemon.js';
 
 async function main() {
   const {positionals: [command, ...args]} = parseArgs({allowPositionals: true});
+  if (command === 'hook' && args.length === 1 && args[0] === 'codex') return runHook('codex');
   if (command === 'start' && process.send && !args.length) {
     const daemon = await startDaemon({clientId: process.env.DISCORD_CLIENT_ID});
     const close = () => { void daemon.close(); };

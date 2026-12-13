@@ -53,6 +53,7 @@ for (const agent of ['codex', 'claude-code']) {
     await writeFile(path, source);
     let plan = await planSetup(agent, {path, profile: 'lightweight'});
     assert.deepEqual(plan.installedEvents, []);
+    assert.equal(plan.warnings.some(warning => warning.includes('ADP plugin')), agent === 'codex');
     assert.equal(plan.status, 'ready');
     assert.equal(await readFile(path, 'utf8'), source);
     let result = await applySetup(agent, {path, events: plan.selectedEvents}, plan.revision);

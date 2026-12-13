@@ -352,9 +352,9 @@ For an interactive setup or selective event registration, see [Choose integratio
 
 ### ChatGPT desktop
 
-The desktop-only plugin is available for local testing. It runs in a local thread with Node.js 22+ on PATH and Discord desktop signed in on the same computer. It has no mobile, remote thread or automatic per-turn integration.
+The local plugin combines a ChatGPT skill for on-demand sharing with eight optional Codex lifecycle hooks for automatic updates. It requires Node.js 22+ on PATH and Discord desktop signed in on the same computer.
 
-Build the bundled plugin from this repository with `npm ci` and `npm run build:chatgpt`. The build uses `zip` on macOS/Linux and `tar.exe` on Windows. It creates a local marketplace in `build/chatgpt/` and a separate plugin ZIP for distribution. The bundled plugin includes a limited ADP entry point and runs without a global npm install. It can start the shared service and accepts only the ChatGPT activity commands. A service started by the skill uses existing agent registrations and skips discovery of new global npm plugins. Use the full CLI or desktop app to manage integrations.
+Build the plugin with `npm ci` and `npm run build:chatgpt`. The build uses `zip` on macOS/Linux and `tar.exe` on Windows. It creates a local marketplace in `build/chatgpt/` and a ZIP for manual installation. Both include the skill, hooks and a limited ADP runtime. The hooks use the bundled Node.js script, so they need no global npm install. A service started by the skill uses existing agent registrations and skips discovery of new global npm plugins. Use the full CLI or desktop app to manage integrations.
 
 To try the bundle with the Codex CLI, run these commands from the repository root.
 
@@ -364,6 +364,8 @@ codex plugin add agent-discord-presence@adp-local
 ```
 
 Alternatively, open the built `build/chatgpt/` folder as a project in ChatGPT desktop. In Work or Codex, open **Plugins**, select the **Agent Discord Presence** local source and install the plugin. Restart the desktop app if needed, then start a new local thread. The repository root also has a source-only marketplace for developers who already have a compatible `adp` on PATH. Choose one source. See [local plugin installation](https://developers.openai.com/plugins/build/plugins).
+
+After rebuilding an existing local installation, rerun `codex plugin add agent-discord-presence@adp-local` to refresh the cached files, even when the version stays the same. For automatic updates, follow the [Codex setup steps](#codex). For the skill alone, leave the bundled hooks untrusted or disabled.
 
 In a new local thread, type `@` and search for **Agent Discord Presence** or the **Discord Presence** skill. If the picker is unavailable, ask for the plugin by name. Check `codex plugin list --marketplace adp-local --json` for `installed` and `enabled`. A cloud thread cannot run this local plugin.
 
@@ -383,7 +385,17 @@ Closing a thread leaves the activity in place until you clear it or it expires a
 
 ### Codex
 
-Generate hooks with a runtime Node lookup and an absolute package path:
+Start the shared service from the ADP desktop app or with `adp start -b`. Hooks send events to a running service and leave a stopped service alone. Choose one of these setup methods to avoid duplicate events and summaries.
+
+**With the [local plugin](#chatgpt-desktop)**, skip `adp setup codex` and desktop direct configuration. The plugin supplies SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, Stop, Interrupt and SessionEnd. It leaves user and project hook files untouched.
+
+1. Open `/hooks` in Codex CLI or **Settings → Hooks** in the desktop app. Check that the eight hooks come from Agent Discord Presence.
+2. If switching from manual setup, disable the old ADP hooks for those events first. Keep unrelated hooks. To remove the old entries later, preview with `adp uninstall codex --dry-run` or use the ADP desktop app. Check project hooks separately.
+3. Review and trust the plugin hooks, then start a new session. Check the ADP desktop app or `adp status` for the Codex session. Review the hooks again if Codex requests it after an update.
+
+The Stop hook sends completed reply text to the local service. [Automatic summaries](#automatic-generation-and-model-selection) are enabled by default. To share lifecycle state alone, run `adp config set enabled false --agent codex` before enabling the hooks.
+
+**Without the plugin**, use the desktop app's direct configuration or run `adp setup codex`. For manual editing, generate hooks with a runtime Node lookup and an absolute package path.
 
 ```sh
 adp config codex
@@ -391,7 +403,7 @@ adp config codex
 
 Merge the generated `hooks` entries into `~/.codex/hooks.json` (or the project's `.codex/hooks.json`). Preserve existing hooks. In Codex, open `/hooks` and review/trust the new hooks, then start a new session.
 
-A distributable plugin is also included at `plugins/codex/agent-discord-presence`. The package directory is `agent-discord-presence` inside the global modules directory shown by `npm root --global`. It uses the default `hooks/hooks.json` discovery convention. Its commands require `agent-discord-presence` on PATH, provided by the global npm installation above. Add the plugin to your own Codex plugin marketplace; marketplace registration is not automatic.
+For a custom marketplace, the hooks-only plugin at `plugins/codex/agent-discord-presence` is another option. It requires `agent-discord-presence` on PATH from the global npm installation. Use it by itself to avoid duplicate hooks.
 
 ### Claude Code
 

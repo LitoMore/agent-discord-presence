@@ -47,7 +47,7 @@ function adapterInstructions(agent: Agent, chinese: boolean, options: SetupOptio
     return {agent, path: options.path ?? integrationPath(agent),
       content: JSON.stringify(hookConfig(agent, hookCommand(), selectEvents(agent, options)), null, 2),
       instructions: agent === 'codex'
-        ? chinese ? '将这些钩子合并到配置中，保留现有钩子。在 Codex /hooks 中检查并信任它们，然后开始新会话。' : 'Merge these hooks into your configuration, preserving existing hooks. Review and trust them in Codex /hooks, then start a new session.'
+        ? chinese ? '如果使用 ADP 插件自带的 Codex 钩子，请跳过手动注册。否则将这些钩子合并到配置中，保留现有钩子。在 Codex /hooks 中检查并信任它们，然后开始新会话。' : 'Skip manual registration if you use the ADP plugin hooks. Otherwise merge these hooks into your configuration, preserving existing hooks. Review and trust them in Codex /hooks, then start a new session.'
         : chinese ? '将这些钩子合并到配置中，保留现有设置，然后重启 Claude Code。' : 'Merge these hooks into your configuration, preserving existing settings, then restart Claude Code.'};
   }
   if (agent === 'opencode' || agent === 'pi') {
@@ -64,8 +64,8 @@ export function integrationInstructions(agent: Agent, language: 'en' | 'zh-CN' =
   if (agent === 'chatgpt') {
     const content = new URL('../USAGE.md#chatgpt-desktop', import.meta.url).href;
     const instructions = chinese
-      ? '按照指南在 ChatGPT 桌面端安装插件。在本地对话中按需发布或清除 Discord 动态。'
-      : 'Follow the guide to install the ChatGPT desktop plugin. Publish or clear activity on request in a local thread.';
+      ? '安装插件后可在本地对话中按需发布或清除动态。如需自动同步，请在 Codex 中只信任一套 ADP 钩子。'
+      : 'Install the plugin to publish or clear activity on request. For automatic sync, trust only one set of ADP hooks in Codex.';
     const prompt = chinese
       ? '请按以下指南帮我配置 ChatGPT 桌面插件并检查连接，不要发布状态。'
       : 'Help me set up the ChatGPT desktop plugin using this guide and check the connection without publishing an activity.';

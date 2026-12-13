@@ -2,17 +2,18 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "agent-discord-presence",
   "version": "0.2.0",
-  "description": "Publish, check or clear a ChatGPT activity on Discord from a local desktop thread.",
+  "description": "Share ChatGPT activity on request and sync Codex activity automatically with trusted hooks.",
   "author": {"name": "LitoMore"},
   "repository": "https://github.com/LitoMore/agent-discord-presence",
   "license": "MIT",
   "extensions": {
     "com.openai": {
       "requires_local_executor": true,
+      "hooks": "./hooks/hooks.json",
       "interface": {
         "displayName": "Agent Discord Presence",
         "shortDescription": "Share an activity on Discord",
-        "longDescription": "Set, check or clear a public Discord Rich Presence activity from a local ChatGPT desktop thread. Choose the title and optional subtitle. All local threads share one activity, which expires after 30 minutes by default. Publishing can start a shared background service. Requires Node.js 22+ and Discord desktop signed in on the same computer. Independent project by LitoMore.",
+        "longDescription": "Set, check or clear a shared Discord activity from a local ChatGPT thread. Trust the eight bundled Codex hooks to sync session activity and reply summaries through the running ADP service. Use only one set of ADP hooks. Requires Node.js 22+ and Discord desktop signed in on the same computer. Independent project by LitoMore.",
         "developerName": "LitoMore",
         "category": "Productivity",
         "websiteURL": "https://github.com/LitoMore/agent-discord-presence",

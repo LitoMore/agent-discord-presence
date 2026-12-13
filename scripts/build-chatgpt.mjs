@@ -14,7 +14,7 @@ await copyFile(catalog, join(output, catalog));
 await stageChatGPT(plugin);
 
 await rm(archive, {force: true});
-const files = ['plugin.json', 'skills'];
+const files = ['plugin.json', 'skills', 'hooks'];
 if (process.platform === 'win32') {
   execFileSync('tar.exe', ['-a', '-cf', archive, ...files], {cwd: plugin});
 } else {

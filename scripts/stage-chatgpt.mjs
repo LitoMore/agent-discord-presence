@@ -1,6 +1,7 @@
 import {build} from 'esbuild';
 import {copyFile, mkdir, rm, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {hookConfig} from '../dist/adapters/hooks.js';
 
 export const source = 'plugins/chatgpt/agent-discord-presence';
 
@@ -10,6 +11,10 @@ export async function stageChatGPT(plugin) {
   await rm(plugin, {recursive: true, force: true});
   await mkdir(join(plugin, skill, 'assets'), {recursive: true});
   await mkdir(join(plugin, skill, 'agents'), {recursive: true});
+  await mkdir(join(plugin, 'hooks'), {recursive: true});
+  const cli = skill + '/scripts/dist/cli.js';
+  const config = hookConfig('codex', 'node "${PLUGIN_ROOT}/' + cli + '"');
+  await writeFile(join(plugin, 'hooks/hooks.json'), JSON.stringify(config, null, 2) + '\n');
   for (const file of ['plugin.json', skill + '/assets/logo.webp', skill + '/SKILL.md', skill + '/agents/openai.yaml']) {
     await copyFile(join(source, file), join(plugin, file));
   }
@@ -20,7 +25,7 @@ export async function stageChatGPT(plugin) {
   await writeFile(join(runtime, 'package.json'), '{"type":"module"}\n');
   await build({
     entryPoints: ['src/chatgpt-cli.ts'],
-    outfile: join(runtime, 'dist/cli.js'),
+    outfile: join(plugin, cli),
     bundle: true,
     platform: 'node',
     format: 'esm',

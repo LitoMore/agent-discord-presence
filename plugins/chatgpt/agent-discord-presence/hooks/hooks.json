@@ -1,0 +1,100 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "adp hook codex",
+            "timeout": 2,
+            "statusMessage": "Agent Discord Presence"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "adp hook codex",
+            "timeout": 2,
+            "statusMessage": "Agent Discord Presence"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "adp hook codex",
+            "timeout": 2,
+            "statusMessage": "Agent Discord Presence"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "adp hook codex",
+            "timeout": 2,
+            "statusMessage": "Agent Discord Presence"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "adp hook codex",
+            "timeout": 2,
+            "statusMessage": "Agent Discord Presence"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "adp hook codex",
+            "timeout": 2,
+            "statusMessage": "Agent Discord Presence"
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "adp hook codex",
+            "timeout": 2,
+            "statusMessage": "Agent Discord Presence"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "adp hook codex",
+            "timeout": 2,
+            "statusMessage": "Agent Discord Presence"
+          }
+        ]
+      }
+    ]
+  }
+}

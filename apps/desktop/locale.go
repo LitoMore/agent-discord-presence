@@ -187,6 +187,7 @@ var chineseMessages = map[string]string{
 	"The existing integration contains unsupported content. Review it manually before applying changes.":               "现有集成包含暂不支持的内容，请手动检查后再修改。",
 	"Harness options are saved separately. Install the plugin through Harness, then reload it to apply these options.": "Harness 选项单独保存。请通过 Harness 安装插件，重新加载后选项生效。",
 	"Review the selected events. Other hooks and settings will be preserved.":                                          "请检查所选事件，其他钩子和设置将保留。",
+	"Skip manual setup if you use the Codex hooks bundled with the ADP plugin.":                                      "如果已使用 ADP 插件自带的 Codex 钩子，请跳过手动配置。",
 	"The integration changed. Preview the configuration again.":                                                        "集成已发生变化，请重新预览配置。",
 	"Preview the configuration before applying it.":                                                                    "请先预览配置，再进行应用。",
 	"Without SessionEnd, activity may remain until the session expires.":                                               "未注册 SessionEnd，活动可能保留到会话超时。",
