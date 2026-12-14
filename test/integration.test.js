@@ -92,9 +92,15 @@ test('daemon and real CLI hooks; adapters emit events and release session resour
   await handlers.get('session_start')({}, ctx); handlers.get('agent_start')({}, ctx);
   await until(() => daemon.store.select()?.state === 'working');
   assert.equal(handlers.has('agent_end'), false);
+  handlers.get('message_end')({message: {role: 'assistant', content: [{type: 'text', text: 'Partial reply'}]}}, ctx);
+  handlers.get('agent_settled')({aborted: true}, ctx);
+  await until(() => daemon.store.select()?.state === 'idle');
+  assert.equal(generated.length, 1, 'An aborted Pi run must not generate a summary');
+  handlers.get('agent_start')({}, ctx);
+  await until(() => daemon.store.select()?.state === 'working');
   handlers.get('ui_prompt_start')({}, ctx); await until(() => daemon.store.select()?.state === 'waiting');
   handlers.get('message_end')({message: {role: 'assistant', content: [{type: 'thinking', thinking: 'private reasoning'}, {type: 'text', text: 'Reviewed event handling'}]}}, ctx);
-  handlers.get('ui_prompt_end')({}, ctx); handlers.get('agent_settled')({}, ctx);
+  handlers.get('ui_prompt_end')({}, ctx); handlers.get('agent_settled')({aborted: false}, ctx);
   await until(() => daemon.store.select()?.state === 'idle');
   await until(() => generated.length === 2);
   await handlers.get('session_shutdown')({}, ctx); assert.equal(daemon.store.select(), undefined);
