@@ -5,7 +5,8 @@ import type {EventSelection} from '../integration-events.js';
 // The subset of OpenCode's plugin contract used here; no host runtime dependency.
 interface Event {type: string; properties: Record<string, unknown>}
 interface Host {directory: string}
-interface Entry {reporter: Reporter; busy: boolean; permissions: Set<string>; messageId?: string; parts: Map<string, string>}
+interface Reply {id: string; completed: boolean; parts: Map<string, string>}
+interface Entry {reporter: Reporter; idle: boolean; permissions: Set<string>; reply?: Reply}
 const createAgentPresence = (options?: EventSelection) => async (_host: Host) => {
   if (process.env.ADP_SUMMARY_WORKER === '1') return {};
   const entries = new Map<string, Entry>();
@@ -13,16 +14,31 @@ const createAgentPresence = (options?: EventSelection) => async (_host: Host) =>
   function get(id: string): Entry {
     let entry = entries.get(id);
     if (!entry) {
-      entry = {reporter: new Reporter('opencode', id), busy: false, permissions: new Set(), parts: new Map()};
+      entry = {reporter: new Reporter('opencode', id), idle: false, permissions: new Set()};
       entries.set(id, entry);
     }
     return entry;
   }
   return {
     event: async ({event}: {event: Event}) => {
-      if (!selected.has(event.type)) return;
       const p = event.properties;
-      const info = p.info as {id?: string; parentID?: string; sessionID?: string; role?: string; modelID?: string; providerID?: string} | undefined;
+      if (event.type === 'session.error') {
+        if (typeof p.sessionID !== 'string' || !p.sessionID) return;
+        // Discard failed replies even when the user opted out of displaying errors.
+        const showError = selected.has(event.type);
+        const entry = showError ? get(p.sessionID) : entries.get(p.sessionID);
+        if (!entry) return;
+        entry.reply = undefined;
+        if (showError) {
+          entry.permissions.clear();
+          entry.idle = (p.error as {name?: string} | undefined)?.name === 'MessageAbortedError';
+          entry.reporter.set(entry.idle ? 'idle' : 'error');
+        }
+        return;
+      }
+      if (!selected.has(event.type)) return;
+      const info = p.info as {id?: string; sessionID?: string; role?: string; modelID?: string; providerID?: string;
+        error?: unknown; time?: {completed?: number}; finish?: string} | undefined;
       if (event.type === 'server.instance.disposed') {
         await Promise.all([...entries.values()].map(e => e.reporter.close())); entries.clear(); return;
       }
@@ -31,35 +47,39 @@ const createAgentPresence = (options?: EventSelection) => async (_host: Host) =>
       if (!id) return;
       if (event.type === 'message.updated' && info) {
         const entry = get(id);
-        if (info.role === 'user') { entry.parts.clear(); entry.messageId = undefined; }
-        if (info.role === 'assistant') {
-          if (entry.messageId !== info.id) entry.parts.clear();
-          entry.messageId = info.id; entry.reporter.model = info.modelID; entry.reporter.provider = info.providerID;
+        if (info.role === 'user' || info.error) entry.reply = undefined;
+        else if (info.role === 'assistant' && info.id) {
+          if (entry.reply?.id !== info.id) entry.reply = {id: info.id, completed: false, parts: new Map()};
+          // On abort, idle can arrive before the final message update carries the error.
+          entry.reply.completed = typeof info.time?.completed === 'number' && (!info.finish || info.finish === 'stop');
+          entry.reporter.model = info.modelID; entry.reporter.provider = info.providerID;
         }
         return;
       }
       if (event.type === 'message.part.updated' && part?.type === 'text' && part.id) {
-        const entry = entries.get(id);
-        if (entry && entry.messageId === part.messageID && (entry.parts.has(part.id) || entry.parts.size < 32)) entry.parts.set(part.id, boundedResponse(part.text));
+        const reply = entries.get(id)?.reply;
+        if (reply && reply.id === part.messageID && (reply.parts.has(part.id) || reply.parts.size < 32)) reply.parts.set(part.id, boundedResponse(part.text));
         return;
       }
       if (event.type === 'session.deleted') {
         await entries.get(id)?.reporter.close(); entries.delete(id); return;
       }
-      if (!['session.created', 'session.status', 'session.idle', 'session.error', 'permission.asked', 'permission.replied'].includes(event.type)) return;
+      if (!['session.created', 'session.status', 'session.idle', 'permission.asked', 'permission.replied'].includes(event.type)) return;
       const entry = get(id);
+      const status = event.type === 'session.status' ? (p.status as {type?: string} | undefined)?.type : undefined;
+      if (event.type === 'session.idle' || status === 'idle') {
+        const {reply} = entry;
+        entry.reply = undefined; entry.permissions.clear();
+        // Don't let a second idle notification replace a queued reply in Reporter.
+        if (reply?.completed) entry.reporter.set('idle', [...reply.parts.values()].join('\n'));
+        else if (!entry.idle) entry.reporter.set('idle');
+        entry.idle = true;
+        return;
+      }
+      if (event.type === 'session.status' && status !== 'busy' && status !== 'retry') return;
+      entry.idle = event.type === 'session.created';
       if (event.type === 'session.created') entry.reporter.set('idle');
-      if (event.type === 'session.status') {
-        const status = (p.status as {type?: string} | undefined)?.type;
-        if (!['busy', 'retry', 'idle'].includes(status ?? '')) return;
-        entry.busy = status !== 'idle';
-        if (!entry.busy) entry.permissions.clear();
-        entry.reporter.set(entry.permissions.size ? 'waiting' : entry.busy ? 'working' : 'idle', entry.busy ? undefined : boundedResponse([...entry.parts.values()].join('\n')));
-      }
-      if (event.type === 'session.idle' || event.type === 'session.error') {
-        entry.busy = false; entry.permissions.clear();
-        entry.reporter.set(event.type === 'session.error' ? 'error' : 'idle', event.type === 'session.error' ? undefined : boundedResponse([...entry.parts.values()].join('\n')));
-      }
+      if (event.type === 'session.status') entry.reporter.set(entry.permissions.size ? 'waiting' : 'working');
       if (event.type === 'permission.asked') {
         entry.permissions.add(String(p.id)); entry.reporter.set('waiting');
       }

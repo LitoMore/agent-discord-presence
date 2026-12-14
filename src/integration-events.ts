@@ -9,7 +9,7 @@ const event = (id: string, capability: Capability, description: string, required
   ({id, capability, description, required, requires, ...(source ? {source} : {})});
 export const hookEvents = {
   codex: ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Stop', 'Interrupt', 'SessionEnd'],
-  'claude-code': ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'SessionEnd'],
+  'claude-code': ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'Interrupt', 'SessionEnd'],
 } as const;
 const hookDescriptions: Record<string, [Capability, string]> = {
   SessionStart: ['presence', 'Initialize session activity.'], UserPromptSubmit: ['presence', 'Show working when a new prompt starts.'],
@@ -30,7 +30,7 @@ export const eventCatalog: Record<Agent, IntegrationEvent[]> = {
     event('session.error', 'errors', 'Show session errors.'),
     event('permission.asked', 'waiting', 'Show waiting for permission.', false, ['permission.replied']),
     event('permission.replied', 'waiting', 'Resume activity after permission is decided.', false, ['permission.asked']),
-    event('message.updated', 'summary', 'Track the reply model and message boundary.', false, ['message.part.updated']),
+    event('message.updated', 'summary', 'Track the reply model and check for successful completion.', false, ['message.part.updated']),
     event('message.part.updated', 'summary', 'Collect completed reply text for automatic summaries.', false, ['message.updated']),
     event('session.deleted', 'cleanup', 'Release the session and heartbeat timer.', true),
     event('server.instance.disposed', 'cleanup', 'Release all reporters when the plugin unloads.', true),
@@ -75,7 +75,7 @@ export function scenariosFor(agent: Agent): IntegrationScenario[] {
   return [
     {id: 'work-status', label: 'Track work status', description: 'Show working when a task starts and idle when a reply finishes.', events: byCapability('presence')},
     {id: 'reply-summary', label: 'Summarize after each reply', description: 'Generate a title and subtitle when a reply finishes, while keeping the session open.', events: replyEvents[agent] ?? byCapability('summary'), summaryTrigger: 'reply' as const},
-    ...((agent === 'codex' || agent === 'claude-code') ? [{id: 'tool-summary', label: 'Summarize during tool calls', description: 'Generate activity text from tool names while working. Rapid calls are merged; tool arguments and output are excluded.', events: ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop'], summaryTrigger: 'tool' as const}] : []),
+    ...((agent === 'codex' || agent === 'claude-code') ? [{id: 'tool-summary', label: 'Summarize during tool calls', description: 'Generate activity text from tool names while working. Rapid calls are merged; tool arguments and output are excluded.', events: ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop', 'Interrupt'], summaryTrigger: 'tool' as const}] : []),
     {id: 'waiting', label: 'Show when input is needed', description: 'Show waiting for permission or input, then restore working status.', events: byCapability('waiting', 'tools')},
     {id: 'errors', label: 'Show failures', description: 'Show an error when a reply or session fails.', events: byCapability('errors')},
     {id: 'cleanup', label: 'Clear activity when the session closes', description: 'Remove the session from Presence when it closes. This does not generate a summary.', events: byCapability('cleanup')},
@@ -122,6 +122,7 @@ export function selectionWarnings(agent: Agent, selected: string[]): string[] {
   if (!selected.length) return warnings;
   const has = (id: string) => selected.includes(id);
   if (agent === 'codex' || agent === 'claude-code') {
+    if (agent === 'claude-code' && has('Interrupt')) warnings.push('Interrupt requires Claude Code 2.1.335 or later. On older versions, deselect Interrupt.');
     if (!has('SessionEnd')) warnings.push('Without SessionEnd, activity may remain until the session expires.');
     if (!has('UserPromptSubmit')) warnings.push('Without UserPromptSubmit, new prompts may not switch activity to working.');
     if (!has('Stop')) warnings.push('Without Stop, completed replies cannot update idle activity or automatic summaries.');

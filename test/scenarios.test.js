@@ -44,6 +44,9 @@ test('scenario combinations include dependencies and only offer supported behavi
   const tools = scenarioSelection('codex', ['work-status', 'reply-summary', 'tool-summary', 'cleanup']);
   assert.deepEqual(tools.summaryTriggers, ['reply', 'tool']);
   assert.ok(tools.events.includes('PreToolUse') && tools.events.includes('PostToolUse') && tools.events.includes('Stop'));
+  for (const agent of ['codex', 'claude-code']) {
+    assert.ok(scenarioSelection(agent, ['tool-summary']).events.includes('Interrupt'));
+  }
   assert.throws(() => scenarioSelection('pi', ['tool-summary']), /Unsupported scenarios/);
   assert.throws(() => scenarioSelection('codex', ['unknown']), /Unsupported scenarios/);
   assert.deepEqual(resolveSettings(validateSettings({})).summaryTriggers, ['reply']);
@@ -141,6 +144,16 @@ test('tool summaries run while working, merge rapid calls, survive tool completi
   await request({type: 'event', event: first}, path);
   await send('Stop', {last_assistant_message: 'Finished reviewing the integration'});
   assert.equal(calls.length, 3);
+  await send('UserPromptSubmit');
+  await send('PreToolUse', {tool_name: 'Read'});
+  await until(() => calls.length === 4);
+  await send('Interrupt', {last_assistant_message: 'Partial reply'});
+  assert.equal(daemon.store.select().state, 'idle');
+  assert.equal(calls[3].signal.aborted, true);
+  calls[3].finish({topic: 'Interrupted tool summary', subtitle: ''});
+  await until(async () => !(await request({type: 'status'}, path)).generation.active);
+  assert.equal(calls.length, 4);
+  assert.equal(daemon.store.select().summary.topic, 'Reviewing the integration');
   await send('SessionEnd');
   assert.equal(daemon.store.sessions.size, 0);
 });

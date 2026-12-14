@@ -14,6 +14,7 @@ import {adapterEvents, parseEntry, policyPath} from '../dist/integration-config.
 import {handleDesktopRequest, integrationInstructions} from '../dist/desktop.js';
 import pi from '../dist/adapters/pi.js';
 import {AgentPresence} from '../dist/adapters/opencode.js';
+import {hookConfig, hookEvent} from '../dist/adapters/hooks.js';
 import {apply as harness} from '../dist/adapters/deepseek-harness.js';
 import {startDaemon} from '../dist/daemon.js';
 import {request} from '../dist/client.js';
@@ -45,6 +46,16 @@ test('agent catalogs validate profiles, required callbacks, pairs, unsupported A
 });
 
 for (const agent of ['codex', 'claude-code']) {
+  test(`${agent} registers Interrupt and returns to idle without forwarding partial text`, async () => {
+    const bundled = JSON.parse(await readFile(`plugins/${agent}/agent-discord-presence/hooks/hooks.json`, 'utf8'));
+    const generated = hookConfig(agent).hooks.Interrupt;
+    assert.ok(generated);
+    assert.deepEqual(bundled.hooks.Interrupt, generated);
+    const event = hookEvent(agent, {session_id: 's', hook_event_name: 'Interrupt', last_assistant_message: 'Partial reply'});
+    assert.equal(event.state, 'idle');
+    assert.equal(event.response, undefined);
+  });
+
   test(`${agent} setup reconciles selected hooks and partial removal preserves all other events and settings`, {skip:process.platform==='win32'}, async t => {
     const {path, dir} = await fixture(t);
     const unrelated = {type: 'command', command: 'echo unrelated'};

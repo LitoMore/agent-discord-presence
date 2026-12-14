@@ -12,6 +12,7 @@ import {startDaemon} from '../dist/daemon.js';
 import {request} from '../dist/client.js';
 import pi from '../dist/adapters/pi.js';
 import {AgentPresence} from '../dist/adapters/opencode.js';
+import {scenarioSelection} from '../dist/integration-events.js';
 async function until(fn, ms = 4000) {
   const start = Date.now(); while (!fn()) { if (Date.now() - start > ms) throw new Error('Condition timed out'); await delay(10); }
 }
@@ -110,8 +111,10 @@ test('daemon and real CLI hooks; adapters emit events and release session resour
   await event('permission.asked', {id: 'p1'}); await event('permission.asked', {id: 'p2'});
   await event('permission.replied', {requestID: 'p1'}); await until(() => daemon.store.select()?.state === 'waiting');
   await event('permission.replied', {requestID: 'p2'}); await until(() => daemon.store.select()?.state === 'working');
-  await event('message.updated', {info: {sessionID: 'oc', id: 'assistant-message', role: 'assistant', modelID: 'opencode-current', providerID: 'test-provider'}});
+  const info = {sessionID: 'oc', id: 'assistant-message', role: 'assistant', modelID: 'opencode-current', providerID: 'test-provider'};
+  await event('message.updated', {info});
   await event('message.part.updated', {part: {sessionID: 'oc', messageID: 'assistant-message', id: 'text-part', type: 'text', text: 'Reviewed event handling'}});
+  await event('message.updated', {info: {...info, finish: 'stop', time: {completed: Date.now()}}});
   await event('session.idle', {}); await until(() => daemon.store.select()?.state === 'idle');
   await until(() => generated.length === 3);
   assert.deepEqual(generated.map(g => g.model), ['codex-current', 'pi-current', 'opencode-current']);
@@ -126,6 +129,68 @@ test('daemon and real CLI hooks; adapters emit events and release session resour
   assert.equal(JSON.stringify(activity).includes('private-project'), false);
   assert.equal(JSON.stringify(activity).includes('never publish'), false);
 });
+
+for (const profile of ['recommended', 'reply-summary']) {
+  test(`OpenCode skips interrupted replies and recovers in the same session (${profile})`, async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'adp-opencode-'));
+    const old = process.env.AGENT_PRESENCE_SOCKET;
+    process.env.AGENT_PRESENCE_SOCKET = ipcPath(dir, 'presence.sock');
+    const generated = [];
+    const daemon = await startDaemon({path: process.env.AGENT_PRESENCE_SOCKET, dryRun: true, log() {},
+      generate: async (_agent, response) => {
+        generated.push(response);
+        return {topic: 'Completed reply', subtitle: ''};
+      }});
+    const options = profile === 'recommended' ? {profile} : {events: scenarioSelection('opencode', [profile]).events};
+    const plugin = await AgentPresence.withEvents(options)({directory: dir});
+    const send = (type, properties = {}) => plugin.event({event: {type, properties: {sessionID: 'oc', ...properties}}});
+    t.after(async () => {
+      await send('server.instance.disposed'); await daemon.close();
+      if (old === undefined) delete process.env.AGENT_PRESENCE_SOCKET; else process.env.AGENT_PRESENCE_SOCKET = old;
+      await rm(dir, {recursive: true, force: true});
+    });
+    const error = {name: 'MessageAbortedError', data: {message: 'Aborted'}};
+    const state = () => daemon.store.select()?.state;
+    async function begin(id, text) {
+      await send('session.status', {status: {type: 'busy'}});
+      await until(() => state() === 'working');
+      const info = {sessionID: 'oc', id, role: 'assistant'};
+      await send('message.updated', {info});
+      await send('message.part.updated', {part: {id: 'text', messageID: id, type: 'text', text}});
+      return {...info, time: {completed: Date.now()}};
+    }
+    // OpenCode can publish idle before cleanup attaches the error to the message.
+    const first = await begin('a', 'Partial reply before idle');
+    await send('session.status', {status: {type: 'idle'}});
+    await until(() => state() === 'idle');
+    await send('message.updated', {info: {...first, error}});
+    await send('session.idle');
+    assert.deepEqual(generated, []);
+
+    const second = await begin('b', 'Partial reply before error');
+    await send('message.updated', {info: {...second, error}});
+    await send('message.part.updated', {part: {id: 'text', messageID: 'b', type: 'text', text: 'Late partial text'}});
+    await send('session.idle');
+    await until(() => state() === 'idle');
+    assert.deepEqual(generated, []);
+
+    // A session error also invalidates text that appeared complete, even if errors are hidden.
+    const third = await begin('c', 'Interrupted before idle');
+    await send('message.updated', {info: {...third, finish: 'stop'}});
+    await send('session.error', {error});
+    if (profile === 'recommended') await until(() => state() === 'idle');
+    await send('session.status', {status: {type: 'idle'}});
+    await until(() => state() === 'idle');
+    assert.deepEqual(generated, []);
+
+    const final = await begin('d', 'Complete reply');
+    await send('message.updated', {info: {...final, finish: 'stop'}});
+    await send('session.status', {status: {type: 'idle'}});
+    await send('session.idle');
+    await until(() => state() === 'idle');
+    assert.deepEqual(generated, ['Complete reply']);
+  });
+}
 
 test('CLI stop cancels generation, clears transport, closes the socket, and succeeds when already stopped', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'adp-stop-')); const path = ipcPath(dir, 'presence.sock');

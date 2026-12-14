@@ -208,7 +208,7 @@ Default behavior is `service: "session"` with an empty `model` override. The wor
 | Codex | `Stop.last_assistant_message`; model from hook input | Logged-in `codex exec`, ephemeral session, read-only sandbox, hooks/plugins and execution tools disabled |
 | Claude Code | `Stop.last_assistant_message`; model retained from hook input | `claude -p --safe-mode`, no tools or persisted session |
 | Pi | Assistant text blocks, submitted at `agent_settled`; model/provider from context | `pi --print`, no tools/extensions/skills or saved session |
-| OpenCode | Assistant message text parts, submitted at idle; model/provider from message metadata | `opencode run`, all tool permissions denied; summary runs appear in OpenCode session history |
+| OpenCode | Text from a successfully completed assistant message when the session becomes idle, with model and provider from message metadata | `opencode run`, all tool permissions denied; summary runs appear in OpenCode session history |
 | DeepSeek Harness | Completed assistant text, submitted at actual idle; model/provider from message source | In-process `ctx.llm.stream`, reusing Harness provider credentials; no tools or conversation history |
 
 For CLI-based adapters, the native CLI must be available to the service and already authenticated. Current CLI flags are required; in particular Claude Code must support `--safe-mode`. Model definitions or credentials available only inside an agent's project may not be available in the worker's temporary working directory. Codex workers skip the user config to avoid inheriting unrelated MCP integrations; custom Codex model-provider definitions should use the explicit API service below. This follows the session model ID, not its reasoning effort or the entire original conversation.
@@ -407,19 +407,29 @@ For a custom marketplace, the hooks-only plugin at `plugins/codex/agent-discord-
 
 ### Claude Code
 
+Claude Code 2.1.335 and later support the [`Interrupt` hook](https://code.claude.com/docs/en/hooks#interrupt). Pressing Esc returns Presence to idle without sending partial text for a summary. If you already have a custom hook selection, add `Interrupt` to that selection to enable this behavior.
+
 ```sh
 adp config claude-code
 ```
 
 Merge the generated `hooks` entries into `~/.claude/settings.json` (or project `.claude/settings.json`), preserving existing settings. Restart Claude Code.
 
-Alternatively, after the global npm installation above, load the bundled plugin (POSIX shell):
+Alternatively, on Claude Code 2.1.335 or later, load the bundled plugin after the global npm installation (POSIX shell):
 
 ```sh
 claude --plugin-dir "$(npm root --global)/agent-discord-presence/plugins/claude-code/agent-discord-presence"
 ```
 
+Older versions can reject the entire plugin when they encounter `Interrupt`. For those versions, generate the hooks below and merge them into your settings. After Esc, activity may remain working or waiting until the next lifecycle event.
+
+```sh
+adp config claude-code --events SessionStart,UserPromptSubmit,PreToolUse,PostToolUse,PostToolUseFailure,PermissionRequest,Notification,Stop,StopFailure,SessionEnd
+```
+
 ### OpenCode
+
+OpenCode can report idle before it reports an interruption. Presence discards buffered text unless the assistant message has already completed successfully. This also applies when you disable error reporting.
 
 ```sh
 adp config opencode

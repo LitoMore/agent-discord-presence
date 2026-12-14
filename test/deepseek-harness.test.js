@@ -47,8 +47,10 @@ test('Harness lifecycle, concurrent approvals, summaries, cancellation, errors a
   await delay(25); assert.equal(generated.length, 0);
   status(a, 'idle'); await until(() => generated.length === 1);
   assert.deepEqual(generated[0], {agent: 'deepseek-harness', response: 'Completed adapter', model: 'deepseek-current', provider: 'deepseek'});
-  status(a, 'running'); event('assistant/message', {message}); event('turn/end', {reason: {kind: 'aborted'}});
+  status(a, 'running'); await until(() => state(a) === 'working');
+  event('assistant/message', {message: {...message, content: 'Partial reply'}}); event('turn/end', {reason: {kind: 'aborted'}});
   status(a, 'idle'); await until(() => state(a) === 'idle');
+  assert.equal(generated.length, 1);
   status(a, 'running'); handlers.get('agent/error')({agent: a}); status(a, 'idle');
   await until(() => state(a) === 'error'); assert.equal(generated.length, 1);
   status(a, 'running'); await until(() => state(a) === 'working');
