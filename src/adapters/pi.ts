@@ -21,9 +21,10 @@ export default function presence(pi: ExtensionAPI, options?: EventSelection): vo
     if (text) response = text;
   });
   // agent_end may be followed by retry, compaction, or queued continuation.
-  pi.on('agent_settled', (_event, ctx) => {
+  pi.on('agent_settled', (event, ctx) => {
+    const aborted = (event as {aborted?: boolean})?.aborted;
     if (reporter) { reporter.model = ctx.model?.id; reporter.provider = ctx.model?.provider; }
-    reporter?.set(waiting ? 'waiting' : 'idle', waiting ? undefined : response); response = '';
+    reporter?.set(waiting ? 'waiting' : 'idle', waiting || aborted ? undefined : response); response = '';
   });
   if (selected.has('ui_prompt_start')) pi.on('ui_prompt_start', () => { waiting = true; reporter?.set('waiting'); });
   if (selected.has('ui_prompt_end')) pi.on('ui_prompt_end', (_event, ctx) => { waiting = false; reporter?.set(ctx.isIdle() ? 'idle' : 'working'); });
