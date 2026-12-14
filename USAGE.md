@@ -346,7 +346,7 @@ Model integrations can import `summaryTarget` and `publishSummary` from `agent-d
 
 ## Connect your agents
 
-Start the shared service before using hook and extension adapters. The ChatGPT desktop plugin can start it on first publication. Use one installation method per agent to avoid duplicate hooks. The `config codex|claude-code|opencode|pi` commands only print adapter configuration; `config set` saves this plugin’s summary settings. Generated configuration uses absolute paths to the installed package. On macOS/Linux, hooks resolve Node.js at execution time: `ADP_NODE` overrides everything, followed by `node` on the agent's PATH, then the executable saved during setup. Setup preserves a matching PATH symlink instead of Node's resolved version directory, so installer upgrades do not invalidate that stable entry. This works with official installers and package/version managers without requiring a particular one. The agent must have Node.js 22+ on PATH after a version switch; GUI applications may need restarting to inherit the updated environment. If the package moves, or a saved fallback disappears while the agent has no Node on PATH, rerun setup. Reapplying setup refreshes existing recognized Presence hook commands, preserves their other options and unrelated hooks, and backs up changes.
+Pi starts the shared service when a session opens. The ChatGPT desktop plugin can start it on first publication. Start the service manually for other integrations. Use one installation method per agent to avoid duplicate hooks. The `config codex|claude-code|opencode|pi` commands only print adapter configuration; `config set` saves this plugin’s summary settings. Generated configuration uses absolute paths to the installed package. On macOS/Linux, hooks resolve Node.js at execution time: `ADP_NODE` overrides everything, followed by `node` on the agent's PATH, then the executable saved during setup. Setup preserves a matching PATH symlink instead of Node's resolved version directory, so installer upgrades do not invalidate that stable entry. This works with official installers and package/version managers without requiring a particular one. The agent must have Node.js 22+ on PATH after a version switch; GUI applications may need restarting to inherit the updated environment. If the package moves, or a saved fallback disappears while the agent has no Node on PATH, rerun setup. Reapplying setup refreshes existing recognized Presence hook commands, preserves their other options and unrelated hooks, and backs up changes.
 
 For an interactive setup or selective event registration, see [Choose integration events](#choose-integration-events). `adp setup` can apply selected hooks or entry files directly, preserving other integrations and creating a backup before modifying an existing file.
 
@@ -439,13 +439,34 @@ Save the printed export statement in `~/.config/opencode/plugins/agent-presence.
 
 ### Pi
 
-For a one-off session using the globally installed package (POSIX shell):
+Install the [Pi package](https://pi.dev/docs/latest/packages) directly and restart Pi or run `/reload`. This method needs Node.js 22+ and requires no global ADP installation.
+
+```sh
+pi install npm:agent-discord-presence
+```
+
+To try it for one session, run `pi -e npm:agent-discord-presence`. Use one installation method at a time. Remove any previous ADP extension entry before installing the package.
+
+Pi reports activity when a session opens and starts the shared local service if needed. The service stays running when Pi exits. By default, completed replies can be sent to the [summary model](#automatic-generation-and-model-selection) and summaries can appear publicly on Discord.
+
+| Pi command | Effect |
+| --- | --- |
+| `/adp` | Show connection status and available commands. |
+| `/adp status` | Check the Discord connection, this session’s state and whether ADP selected it. |
+| `/adp clear` | Remove this session from ADP and pause reporting until you resume, reload or open a new session. Other sessions keep running. |
+| `/adp resume` | Resume reporting for this session and start the service if needed. |
+
+Remove the package with `pi remove npm:agent-discord-presence` and reload Pi. To stop the shared service for **all** agents without a global CLI, run `npx agent-discord-presence stop`. A running Pi session leaves the service stopped until you use `/adp resume`, reload or open a new session.
+
+#### Manual Pi setup
+
+If you already use the global CLI, you can load the extension for one session from a POSIX shell.
 
 ```sh
 pi -e "$(npm root --global)/agent-discord-presence/dist/adapters/pi.js"
 ```
 
-For automatic loading:
+To generate a persistent extension entry with the global CLI, run the following command.
 
 ```sh
 adp config pi

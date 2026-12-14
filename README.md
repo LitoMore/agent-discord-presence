@@ -33,7 +33,9 @@ let me know if I need to restart my agent or take any other steps.
 
 You'll need Node.js 22+ and the Discord desktop app. Open Discord and sign in before checking your presence. A default Discord Application ID is included; no bot token is needed.
 
-Prefer to set it up yourself? Install the package and start the service in the background:
+**Using Pi?** Run `pi install npm:agent-discord-presence` and restart Pi. The [Pi package](USAGE.md#pi) starts the shared service automatically. Type `/adp` to check your session or `/adp clear` to pause sharing.
+
+For manual setup, install the CLI and start the shared service.
 
 ```sh
 npm install --global agent-discord-presence
@@ -50,7 +52,7 @@ Then follow the setup instructions for your agent:
 
 Once connected, give your agent a task and check Discord for its activity. Run `adp status` to check the service and Discord connection.
 
-Stop the service with `adp stop`; this clears its Discord activity. To run in the foreground instead, use `adp start` and stop it with Ctrl+C. Automatic startup is not configured, so run `adp start -b` again after restarting your computer.
+Stop the service with `adp stop` to clear its Discord activity. To run in the foreground, use `adp start` and stop it with Ctrl+C. After restarting your computer, run `adp start -b` if you use integrations that require a running service.
 
 ## ChatGPT and Codex plugin
 

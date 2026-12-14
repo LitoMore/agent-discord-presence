@@ -5,14 +5,14 @@ import {tmpdir, userInfo} from 'node:os';
 import {createHash} from 'node:crypto';
 
 /** Wait for the detached service's own readiness message before releasing the terminal. */
-export async function startBackground(cli: string, args: string[]): Promise<{pid: number; log: string}> {
+export async function startBackground(cli: string, args: string[], executable = process.execPath): Promise<{pid: number; log: string}> {
   const id = createHash('sha256').update(userInfo().username).digest('hex').slice(0, 12);
   const directory = join(tmpdir(), `agent-presence-${id}`);
   await mkdir(directory, {recursive: true, mode: 0o700});
   const log = join(directory, 'service.log');
   const file = await open(log, 'a', 0o600);
   try {
-    const child = spawn(process.execPath, [cli, 'start', ...args], {
+    const child = spawn(executable, [cli, 'start', ...args], {
       detached: true, windowsHide: true, stdio: ['ignore', file.fd, file.fd, 'ipc'],
     });
     await new Promise<void>((resolve, reject) => {
