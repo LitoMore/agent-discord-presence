@@ -14,6 +14,12 @@ const (
 // English source messages are the fallback for missing or unsupported translations.
 // Keep protocol values, user content, and published Discord activity out of this catalog.
 var chineseMessages = map[string]string{
+	"While window is open": "主窗口打开时",
+	"After closing window": "关闭主窗口后",
+	"Menu bar":             "菜单栏",
+	"Reopen Presence from Finder or Spotlight when both icons are hidden.":           "两个图标都隐藏后，可从访达或聚焦搜索重新打开 Presence。",
+	"Closing the window or quitting Presence leaves the background service running.": "关闭窗口或退出 Presence 后，后台服务仍会继续运行。",
+
 	"Import PNG": "导入 PNG",
 	"Choose a square PNG up to 1024 px and 1 MiB.": "选择边长不超过 1024 像素、大小不超过 1 MiB 的正方形 PNG。",
 	"Agent icons":        "智能体图标",

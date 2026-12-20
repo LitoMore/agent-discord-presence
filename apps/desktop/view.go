@@ -727,6 +727,9 @@ func (a *nativeApp) preferencesView(c *ui.Context) {
 			}
 		})
 	})
+	if runtime.GOOS == "darwin" {
+		a.visibilitySettings(c)
+	}
 	heading(c, a.t("Appearance"), "")
 	a.skinSettings(c)
 	a.iconPicker(c, appIcon)
@@ -754,7 +757,11 @@ func (a *nativeApp) preferencesView(c *ui.Context) {
 		})
 	}
 	ui.Button(c, a.t("Refresh connection")).Margin(20, 0, 0, 0).Disabled(a.busy).OnClick(func() { a.dispatch(map[string]any{"action": "snapshot"}, "Connection status refreshed.") })
-	muted(c, a.t("Closing the window keeps Presence in the tray. Quitting the app leaves the background service running.")).Margin(18, 0, 0, 0)
+	if runtime.GOOS == "darwin" {
+		muted(c, a.t("Closing the window or quitting Presence leaves the background service running.")).Margin(18, 0, 0, 0)
+	} else {
+		muted(c, a.t("Closing the window keeps Presence in the tray. Quitting the app leaves the background service running.")).Margin(18, 0, 0, 0)
+	}
 }
 func (a *nativeApp) setupDialog(c *ui.Context) {
 	if a.setup == nil {

@@ -36,7 +36,9 @@ Harness selection saves a policy next to the Presence configuration; install/upd
 
 **Preferences → Language → Interface language** switches the desktop interface between **English** and **简体中文** immediately, including the tray panel and menu. English is the default. Setup prompts follow the selected interface language. The selection is remembered across restarts and does not change generated summaries or published Discord activity.
 
-The tray icon opens the native quick panel. Its context menu opens the main window or quits the app. Closing either window hides it; quitting closes the bridge worker but leaves the independent presence service running. The macOS development app uses an ad hoc signature.
+On macOS, use **Preferences** to choose which icons appear **While window is open** and **After closing window**. By default, both the Dock and menu bar icons appear while the main window is open. Closing it leaves only the menu bar icon. Minimizing keeps the open-window settings. If both icons are hidden, launch Presence again from Finder or Spotlight to reopen the main window.
+
+The tray icon opens the native quick panel. Its context menu opens the main window or quits the app. Closing the main window hides it. Quitting closes the bridge worker and leaves the independent presence service running. The macOS development app uses an ad hoc signature.
 
 ## Build and verify
 
@@ -71,7 +73,8 @@ src/                       Shared Node service, CLI, adapters, and settings
   desktop.ts               Allowlisted desktop actions using the existing core
   desktop-bridge.ts        Persistent JSON-lines worker
 apps/desktop/
-  main.go                  MyGo windows, lifecycle, tray, and single instance
+  main.go                  MyGo windows, lifecycle, and single instance
+  visibility.go            Dock and menu bar visibility, tray actions
   bridge.go                Serialized, bounded bridge to the Node worker
   state.go                 Native application model, commands, and image cache
   view.go                  Main window, native forms, dialogs, and tray panel

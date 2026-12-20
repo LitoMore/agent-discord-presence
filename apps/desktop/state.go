@@ -151,6 +151,8 @@ type recentEvent struct {
 	Agent, State string
 }
 type preferences struct {
+	WindowOpen    iconVisibility    `json:"windowOpen"`
+	WindowClosed  iconVisibility    `json:"windowClosed"`
 	AgentIconPack string            `json:"agentIconPack,omitempty"`
 	AgentIcons    map[string]string `json:"agentIcons,omitempty"`
 	// Empty means follow the window skin, independently for each icon.
@@ -234,6 +236,7 @@ type nativeApp struct {
 	live                                bool
 	closed                              atomic.Bool
 	cancel                              context.CancelFunc
+	tray                                *mygo.Tray
 	updateTrayMenu                      func()
 	iconTargets                         [2]iconTarget
 	// Tests substitute a command runner without starting a GUI or a daemon.
@@ -241,7 +244,15 @@ type nativeApp struct {
 }
 
 func newNativeApp(d *Desktop) *nativeApp {
-	a := &nativeApp{bridge: d, page: "Overview", scope: "Global · All agents", prefs: preferences{Skin: defaultSkin, Language: languageEnglish, Theme: "System", PreviewTheme: "Dark"}, images: map[string]*ui.Bitmap{}, imagePending: map[string]bool{}}
+	a := &nativeApp{
+		bridge: d, page: "Overview", scope: "Global · All agents",
+		prefs: preferences{
+			Skin: defaultSkin, Language: languageEnglish, Theme: "System", PreviewTheme: "Dark",
+			WindowOpen:   iconVisibility{Dock: true, MenuBar: true},
+			WindowClosed: iconVisibility{MenuBar: true},
+		},
+		images: map[string]*ui.Bitmap{}, imagePending: map[string]bool{},
+	}
 	a.dispatch = a.execute
 	return a
 }
