@@ -396,26 +396,34 @@ func TestSkinSwitchDiscoverability(t *testing.T) {
 }
 
 func TestSkinCharmAndCaption(t *testing.T) {
+	// Sample the charm and caption along the switch's vertical centerline.
+	// Title bar insets and window size change the artwork's scale and position.
 	for _, tc := range []struct {
-		skin           string
-		charm, caption [2]int
+		skin             string
+		charmY, captionY float32
 	}{
-		{canopySkin, [2]int{593, 501}, [2]int{593, 568}},
-		{orbitSkin, [2]int{641, 111}, [2]int{641, 183}},
+		{canopySkin, .36, .84},
+		{orbitSkin, .26, .80},
 	} {
 		t.Run(tc.skin, func(t *testing.T) {
-			for _, pt := range [][2]int{tc.charm, tc.caption} {
-				a := skinFixture(tc.skin)
-				tt := ui.NewTester(a.view, 760, 620)
-				x, y := float32(pt[0]), float32(pt[1])
-				tt.Move(x, y)
-				tt.Frame()
-				if !a.acceptsPoint(pt[0], pt[1]) || tt.Cursor() != ui.CursorPointer {
-					t.Errorf("missing pointer target at %v", pt)
-				}
-				tt.ClickAt(x, y)
-				if !a.toolsOpen {
-					t.Errorf("picker did not open at %v", pt)
+			for _, size := range [][2]int{{760, 620}, {1120, 820}} {
+				for _, fraction := range []float32{tc.charmY, tc.captionY} {
+					a := skinFixture(tc.skin)
+					tt := ui.NewTester(a.view, size[0], size[1])
+					b, ok := tt.Find(a.t("Skins & settings"))
+					if !ok {
+						t.Fatalf("missing skin switch at %v", size)
+					}
+					x, y := b.X+b.W/2, b.Y+b.H*fraction
+					tt.Move(x, y)
+					tt.Frame()
+					if !a.acceptsPoint(int(x), int(y)) || tt.Cursor() != ui.CursorPointer {
+						t.Errorf("%v: missing pointer target at (%v, %v)", size, x, y)
+					}
+					tt.ClickAt(x, y)
+					if !a.toolsOpen {
+						t.Errorf("%v: picker did not open at (%v, %v)", size, x, y)
+					}
 				}
 			}
 		})
