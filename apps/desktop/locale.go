@@ -14,23 +14,74 @@ const (
 // English source messages are the fallback for missing or unsupported translations.
 // Keep protocol values, user content, and published Discord activity out of this catalog.
 var chineseMessages = map[string]string{
-	"Install from GitHub or npm…":           "从 GitHub 或 npm 安装…",
-	"Refresh plugin list":                   "刷新插件列表",
-	"Refresh plugins and check for updates": "刷新插件并检查更新",
-	"Plugin list refreshed.":                "插件列表已刷新。",
-	"Plugin source":                         "插件来源",
+	"Import PNG": "导入 PNG",
+	"Choose a square PNG up to 1024 px and 1 MiB.": "选择边长不超过 1024 像素、大小不超过 1 MiB 的正方形 PNG。",
+	"Agent icons":        "智能体图标",
+	"Agent icon pack":    "智能体图标包",
+	"Original icons":     "原始图标",
+	"All agents":         "所有智能体",
+	"Use icon pack":      "使用整套设置",
+	"Apply to":           "应用到",
+	"Import icon folder": "导入图标文件夹",
+	"Reset icons":        "重置图标",
+	"Choose icons":       "选择图标",
+	"Inactive":           "未选中",
+	"Selected":           "已选中",
+	"1 override":         "单独设置了 1 个",
+	"%d overrides":       "单独设置了 %d 个",
+	"Use PNG filenames like codex.png or claude-code.png.": "使用 codex.png、claude-code.png 等文件名。",
+	"App icon":                 "应用图标",
+	"Menu bar icon":            "菜单栏图标",
+	"Follow skin":              "跟随皮肤",
+	"Follow skin for %s":       "%s跟随皮肤",
+	"Could not change %s":      "无法更换%s",
+	"Close window":             "关闭窗口",
+	"Minimize window":          "最小化窗口",
+	"Toggle full screen":       "切换全屏",
+	"Pocket pager":             "BB 机",
+	"Skins":                    "换肤",
+	"Previous session":         "上一条会话",
+	"Next session":             "下一条会话",
+	"Prev":                     "上一条",
+	"Next":                     "下一条",
+	"Pin":                      "固定",
+	"Resume auto":              "恢复自动",
+	"Connect agent":            "连接智能体",
+	"Laser pop":                "光盘随身听",
+	"Canopy FM":                "树屋电台",
+	"Skins & settings":         "皮肤和设置",
+	"All sessions":             "全部会话",
+	"Done":                     "完成",
+	"Skin folder":              "皮肤目录",
+	"Reload skins":             "重新加载皮肤",
+	"Window skin":              "窗口皮肤",
+	"Classic":                  "经典",
+	"Orbital radio":            "星云电台",
+	"Signal desk":              "信号台",
+	"Choose a session":         "选择会话",
+	"Auto":                     "自动跟随",
+	"Start sharing":            "启动共享",
+	"Stop sharing":             "停止共享",
+	"Choose a session to pin.": "选择一个会话即可固定展示。",
+	"Session preview":          "会话预览",
+
+	"Install from GitHub or npm…":                                 "从 GitHub 或 npm 安装…",
+	"Refresh plugin list":                                         "刷新插件列表",
+	"Refresh plugins and check for updates":                       "刷新插件并检查更新",
+	"Plugin list refreshed.":                                      "插件列表已刷新。",
+	"Plugin source":                                               "插件来源",
 	"PACKAGE and npm:PACKAGE both install from the npm registry.": "输入包名或 npm:包名，均从 npm 注册表安装。",
 	"Installing the same npm package in ADP switches its source and keeps its settings and enablement.": "在 ADP 安装同一个全局 npm 包会切换来源，并保留设置和启停状态。",
-	"Enter an npm package name or github:OWNER/REPO[#REF].": "请输入 npm 包名或 github:OWNER/REPO[#REF]。",
-	"Use PACKAGE[@VERSION] or npm:PACKAGE[@VERSION]": "请使用 包名[@版本] 或 npm:包名[@版本]。",
-	"Invalid npm version": "npm 版本无效，请输入完整版本号。",
-	"Preparing npm download…": "正在准备下载 npm 包…",
-	"npm CLI was not found": "找不到 npm 命令。",
+	"Enter an npm package name or github:OWNER/REPO[#REF].":                                             "请输入 npm 包名或 github:OWNER/REPO[#REF]。",
+	"Use PACKAGE[@VERSION] or npm:PACKAGE[@VERSION]":                                                    "请使用 包名[@版本] 或 npm:包名[@版本]。",
+	"Invalid npm version":               "npm 版本无效，请输入完整版本号。",
+	"Preparing npm download…":           "正在准备下载 npm 包…",
+	"npm CLI was not found":             "找不到 npm 命令。",
 	"npm package or version not found.": "找不到 npm 包或指定版本。",
-	"Could not download the npm package. Check your registry settings and try again.": "无法下载 npm 包，请检查 registry 设置后重试。",
-	"npm did not return a package archive.": "npm 未返回插件压缩包。",
-	"npm package archive exceeds 10 MB.": "npm 插件压缩包超过 10 MB。",
-	"npm returned a different package version.": "npm 返回的包版本与请求的版本不一致。",
+	"Could not download the npm package. Check your registry settings and try again.":                                          "无法下载 npm 包，请检查 registry 设置后重试。",
+	"npm did not return a package archive.":                                                                                    "npm 未返回插件压缩包。",
+	"npm package archive exceeds 10 MB.":                                                                                       "npm 插件压缩包超过 10 MB。",
+	"npm returned a different package version.":                                                                                "npm 返回的包版本与请求的版本不一致。",
 	"npm package and ADP manifest versions must match":                                                                         "npm 包版本须与 ADP 插件清单版本一致。",
 	"Enter a GitHub or npm source, or select a local plugin folder":                                                            "请输入 GitHub 或 npm 来源，或选择本地插件目录。",
 	"No ADP plugin found. The source must contain adp-plugin.json at its root. Check the repository address or plugin folder.": "未找到 ADP 插件：根目录缺少 adp-plugin.json，请检查仓库地址或插件目录。",
@@ -47,42 +98,42 @@ var chineseMessages = map[string]string{
 	"Install from GitHub…":                                                                                                     "从 GitHub 安装…",
 	"GitHub source":                                                                                                            "GitHub 来源",
 	"Public repositories only. Branch, tag, or commit is optional.":                                                            "仅支持公开仓库，可指定分支、标签或提交。",
-	"Install plugin":                            "安装插件",
-	"Resolving repository…":                     "解析仓库中…",
-	"Downloading plugin…":                       "下载插件中…",
-	"Checking plugin…":                          "校验插件中…",
-	"Installing plugin…":                        "安装插件中…",
-	"Registering plugin…":                       "登记插件中…",
-	"Cancelling installation…":                  "正在取消安装…",
-	"Installed · waiting for Agent integration": "已安装，等待接入 Agent",
-	"Installed · waiting for Agent activity":    "已安装，等待 Agent 活动",
-	"Waiting for activity":                      "等待 Agent 活动",
-	"Plugin installation failed":                "插件安装失败",
-	"Plugin installation cancelled":             "插件安装已取消",
-	"Cancel installation":                       "取消安装",
-	"Bundled":                                   "内置",
-	"Local":                                     "本地",
-	"Included with the app":                     "随应用附带",
-	"Globally installed npm package":             "全局安装的 npm 包",
-	"npm package managed by ADP":                 "由 ADP 管理的 npm 包",
-	"Copy npm update command":                   "复制 npm 更新命令",
-	"Installed from GitHub":                     "从 GitHub 安装",
-	"Installed from a local folder":             "从本地目录安装",
-	"Update available · %s":                     "可更新至 %s",
-	"GitHub ref changed · %s":                   "GitHub 引用已更新 · %s",
-	"No update available":                       "暂无可用更新",
-	"Could not check for updates":               "无法检查更新",
-	"Update":                                    "更新",
-	"Update %s":                                 "更新 %s",
-	"Update an Agent plugin":                    "更新 Agent 插件",
-	"Updating plugin…":                          "正在更新插件…",
-	"Cancel update":                             "取消更新",
-	"Cancelling update…":                        "正在取消更新…",
-	"Plugin update failed":                      "插件更新失败",
-	"Plugin update cancelled":                   "插件更新已取消",
-	"Plugin updated. Open Setup to apply the new version.":                                                                "插件已更新。打开配置以应用新版。",
-	"The update has a different Agent ID.":                                                                                "更新包的 Agent ID 与已安装插件不同。",
-	"Only GitHub and ADP-managed npm plugins can be updated here.": "此处可以更新 GitHub 插件和由 ADP 管理的 npm 插件。",
+	"Install plugin":                                       "安装插件",
+	"Resolving repository…":                                "解析仓库中…",
+	"Downloading plugin…":                                  "下载插件中…",
+	"Checking plugin…":                                     "校验插件中…",
+	"Installing plugin…":                                   "安装插件中…",
+	"Registering plugin…":                                  "登记插件中…",
+	"Cancelling installation…":                             "正在取消安装…",
+	"Installed · waiting for Agent integration":            "已安装，等待接入 Agent",
+	"Installed · waiting for Agent activity":               "已安装，等待 Agent 活动",
+	"Waiting for activity":                                 "等待 Agent 活动",
+	"Plugin installation failed":                           "插件安装失败",
+	"Plugin installation cancelled":                        "插件安装已取消",
+	"Cancel installation":                                  "取消安装",
+	"Bundled":                                              "内置",
+	"Local":                                                "本地",
+	"Included with the app":                                "随应用附带",
+	"Globally installed npm package":                       "全局安装的 npm 包",
+	"npm package managed by ADP":                           "由 ADP 管理的 npm 包",
+	"Copy npm update command":                              "复制 npm 更新命令",
+	"Installed from GitHub":                                "从 GitHub 安装",
+	"Installed from a local folder":                        "从本地目录安装",
+	"Update available · %s":                                "可更新至 %s",
+	"GitHub ref changed · %s":                              "GitHub 引用已更新 · %s",
+	"No update available":                                  "暂无可用更新",
+	"Could not check for updates":                          "无法检查更新",
+	"Update":                                               "更新",
+	"Update %s":                                            "更新 %s",
+	"Update an Agent plugin":                               "更新 Agent 插件",
+	"Updating plugin…":                                     "正在更新插件…",
+	"Cancel update":                                        "取消更新",
+	"Cancelling update…":                                   "正在取消更新…",
+	"Plugin update failed":                                 "插件更新失败",
+	"Plugin update cancelled":                              "插件更新已取消",
+	"Plugin updated. Open Setup to apply the new version.": "插件已更新。打开配置以应用新版。",
+	"The update has a different Agent ID.":                 "更新包的 Agent ID 与已安装插件不同。",
+	"Only GitHub and ADP-managed npm plugins can be updated here.":                                                        "此处可以更新 GitHub 插件和由 ADP 管理的 npm 插件。",
 	"Refresh the plugin list to check for updates.":                                                                       "请刷新插件列表后再检查更新。",
 	"The installed plugin has changed. Refresh the list and try again.":                                                   "已安装的插件发生变化，请刷新列表后重试。",
 	"Agent options are saved separately. Install or reload the Agent plugin to apply these options.":                      "事件策略将单独保存，请安装或重新加载 Agent 端插件使其生效。",
@@ -187,7 +238,7 @@ var chineseMessages = map[string]string{
 	"The existing integration contains unsupported content. Review it manually before applying changes.":               "现有集成包含暂不支持的内容，请手动检查后再修改。",
 	"Harness options are saved separately. Install the plugin through Harness, then reload it to apply these options.": "Harness 选项单独保存。请通过 Harness 安装插件，重新加载后选项生效。",
 	"Review the selected events. Other hooks and settings will be preserved.":                                          "请检查所选事件，其他钩子和设置将保留。",
-	"Skip manual setup if you use the Codex hooks bundled with the ADP plugin.":                                      "如果已使用 ADP 插件自带的 Codex 钩子，请跳过手动配置。",
+	"Skip manual setup if you use the Codex hooks bundled with the ADP plugin.":                                        "如果已使用 ADP 插件自带的 Codex 钩子，请跳过手动配置。",
 	"The integration changed. Preview the configuration again.":                                                        "集成已发生变化，请重新预览配置。",
 	"Preview the configuration before applying it.":                                                                    "请先预览配置，再进行应用。",
 	"Without SessionEnd, activity may remain until the session expires.":                                               "未注册 SessionEnd，活动可能保留到会话超时。",
@@ -362,6 +413,7 @@ var chineseMessages = map[string]string{
 	"Interface language":    "界面语言",
 	"Theme":                 "主题",
 	"System":                "跟随系统",
+	"Skin default":          "跟随皮肤",
 	"Light":                 "浅色",
 	"Dark":                  "深色",
 	"Service & connections": "服务与连接",
@@ -444,6 +496,10 @@ func (a *nativeApp) t(message string, args ...any) string {
 
 // Translate option labels while retaining the original values in settings and drafts.
 func (a *nativeApp) selectValue(c *ui.Context, value *string, options []string) ui.Element {
+	return a.selectLabeled(c, value, options, a.optionLabel)
+}
+
+func (a *nativeApp) selectLabeled(c *ui.Context, value *string, options []string, label func(string) string) ui.Element {
 	t := c.Theme()
 	selectBox := ui.SelectBase(c, value)
 	button := selectBox.Trigger
@@ -455,21 +511,30 @@ func (a *nativeApp) selectValue(c *ui.Context, value *string, options []string) 
 	}
 	button.Padding(t.Space(1.5), t.Space(3.5)).Gap(t.Space(1.5)).Radius(t.Radius).
 		Border(1, t.Border).Background(background).TextColor(t.Text).
-		MinWidth(t.Space(35)).Justify(ui.SpaceBetween).Value(a.optionLabel(*value)).Children(func() {
-		ui.Text(c, a.optionLabel(*value)).SingleLine()
+		MinWidth(t.Space(35)).Justify(ui.SpaceBetween).Value(label(*value)).Children(func() {
+		ui.Text(c, label(*value)).SingleLine()
 		ui.Icon(c, icons["chevron"]).Size(t.Space(2.5), t.Space(2.5)).TextColor(t.TextMuted)
 	})
 	selectBox.Popup(func(panel ui.Element) {
+		// The list can extend beyond the shaped display.
+		a.input.popup = true
 		panel.Margin(t.Space(1), 0, 0, 0).Padding(t.Space(1)).Radius(t.Radius+2).
 			Background(t.Background).Border(1, t.Border).Shadow(0, 6, 20, 0, ui.RGBA(0, 0, 0, .18))
-		for _, option := range options {
-			item := selectBox.Item(option).Label(a.optionLabel(option)).Padding(t.Space(1.5), t.Space(2.5)).Radius(t.Radius)
-			if item.Highlighted() {
-				item.Background(t.Accent).TextColor(t.AccentText)
-			} else if option == *value {
-				item.Background(t.Surface)
+		items := func() {
+			for _, option := range options {
+				item := selectBox.Item(option).Label(label(option)).Padding(t.Space(1.5), t.Space(2.5)).Radius(t.Radius)
+				if item.Highlighted() {
+					item.Background(t.Accent).TextColor(t.AccentText)
+				} else if option == *value {
+					item.Background(t.Surface)
+				}
+				item.Children(func() { ui.Text(c, label(option)).SingleLine() })
 			}
-			item.Children(func() { ui.Text(c, a.optionLabel(option)).SingleLine() })
+		}
+		if len(options) > 10 {
+			ui.Scroll(c).Width(230).MaxHeight(270).Children(items)
+		} else {
+			items()
 		}
 	})
 	return button
@@ -477,6 +542,11 @@ func (a *nativeApp) selectValue(c *ui.Context, value *string, options []string) 
 
 func (a *nativeApp) optionLabel(value string) string {
 	switch value {
+	case "System":
+		if _, ok := panelPalettes[a.prefs.Skin]; ok {
+			return a.t("Skin default")
+		}
+		return a.t(value)
 	case languageEnglish:
 		return "English"
 	case languageChinese:

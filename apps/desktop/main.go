@@ -1,25 +1,12 @@
 package main
 
 import (
-	"bytes"
-	"image/color"
-	"image/png"
 	"log"
 	"runtime"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
-
-// A template uses only alpha. Keep the visor open so the eyes survive at 16 points.
-func trayIcon() []byte {
-	mask := mustVector("brand/tray.svg").Image(32, 32, color.Black)
-	var data bytes.Buffer
-	if err := png.Encode(&data, mask); err != nil {
-		panic(err)
-	}
-	return data.Bytes()
-}
 
 func main() {
 	if !mygo.App.RequestSingleInstanceLock() {
@@ -47,50 +34,44 @@ func main() {
 		}
 	})
 	mygo.App.WhenReady(func() {
+		a.loadInitialPreferences()
+		a.sizedFor = a.windowMode()
+		size := windowSizeFor(a.sizedFor)
 		d.main = mygo.NewWindow(mygo.WindowOptions{
 			Title: "Agent Discord Presence", Content: ui.View(a.view),
-			Width: 1120, Height: 820, MinWidth: 760, MinHeight: 620,
+			Width: size.width, Height: size.height, MinWidth: size.minWidth, MinHeight: size.minHeight,
 			TitleBarStyle: mygo.TitleBarHiddenInset, TitleBarHeight: 52,
-			Vibrancy: mygo.VibrancySidebar,
+			Transparent: runtime.GOOS == "darwin",
+			Vibrancy:    mygo.VibrancySidebar,
 		})
-		d.panel = mygo.NewWindow(mygo.WindowOptions{Title: "Presence", Content: ui.View(a.trayView), Width: 400, Height: 550,
-			Hidden: true, Frameless: true, DisableResize: true, DisableMaximize: true, DisableMinimize: true, DisableFullScreen: true, AlwaysOnTop: true, SkipTaskbar: true})
-		d.panel.OnBlur(d.panel.Hide)
-		for _, win := range []*mygo.Window{d.main, d.panel} {
-			win.OnClose(func(e *mygo.CloseEvent) {
-				if !quitting {
-					e.PreventDefault()
-					win.Hide()
-				}
-			})
+		// A hidden window does not need to monitor global pointer motion.
+		d.main.OnHide(func() { a.input.hidden = true; a.resetInput() })
+		d.main.OnShow(func() { a.input.hidden = false; d.main.Invalidate() })
+		d.main.OnLeaveFullScreen(func() {
+			a.resizeForSkin()
+			if a.nativeButtonsHidden {
+				setNativeButtonsHidden(d.main, true)
+			}
+		})
+		d.main.OnClose(func(e *mygo.CloseEvent) {
+			if !quitting {
+				e.PreventDefault()
+				d.main.Hide()
+			}
+		})
+		a.iconTargets[appIcon].set = d.main.SetIcon
+		if runtime.GOOS == "darwin" {
+			a.iconTargets[appIcon].set = mygo.App.Dock.SetIcon
 		}
 		a.start()
-		tray, err := mygo.NewTray(mygo.TrayOptions{Icon: trayIcon(), IconIsTemplate: true, ToolTip: "Agent Discord Presence"})
+		initial := a.selectedIcon(menuIcon)
+		tray, err := mygo.NewTray(mygo.TrayOptions{Icon: initial.png(), IconIsTemplate: true, ToolTip: "Agent Discord Presence"})
 		if err != nil {
 			log.Println("tray:", err)
 			return
 		}
-		showPanel := func() {
-			if d.panel.IsVisible() {
-				d.panel.Hide()
-				return
-			}
-			anchor := tray.Bounds()
-			if anchor.Width == 0 {
-				d.panel.Center()
-			} else {
-				area := mygo.Screen.DisplayNearestPoint(mygo.Point{X: anchor.X, Y: anchor.Y}).WorkArea
-				bounds := d.panel.Bounds()
-				x := max(area.X, min(anchor.X+(anchor.Width-bounds.Width)/2, area.X+area.Width-bounds.Width))
-				y := anchor.Y + anchor.Height + 6
-				if y+bounds.Height > area.Y+area.Height {
-					y = anchor.Y - bounds.Height - 6
-				}
-				d.panel.SetPosition(x, max(area.Y, y))
-			}
-			d.panel.Show()
-			d.panel.Focus()
-		}
+		a.iconTargets[menuIcon] = iconTarget{last: initial, set: func(data []byte) error { return tray.SetIcon(data, true) }}
+		showPanel := func() { a.toggleTrayPanel(tray.Bounds()) }
 		menu := mygo.NewMenu([]*mygo.MenuItem{
 			{Label: a.t("Open main window"), Click: func(*mygo.MenuItem, *mygo.Window) { d.OpenMain() }},
 			{Label: a.t("Quick panel"), Click: func(*mygo.MenuItem, *mygo.Window) { showPanel() }},

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Studio",
+  "header": "#263149",
+  "ink": "#f8f5ee",
+  "accent": "#ffbb87",
+  "chrome": {"keys":[105,82,44],"keyInk":"#f8f5ee","switch":[815,60,135,44],"motif":"art","font":"Avenir Next"},
+  "layers": [
+    {"type":"panel","box":[12,25,976,590],"radius":38,"color":"#263149","to":"#101b30"},
+    {"type":"panel","box":[40,60,132,44],"radius":17,"color":"#18233b"},
+    {"type":"panel","box":[815,60,135,44],"radius":17,"color":"#ffbb87"},
+    {"type":"text","box":[815,60,135,44],"text":"Skins","size":18,"color":"#18233b"},
+    {"type":"logo","box":[176,125,124,124]},
+    {"type":"output","box":[50,258,380,155],"size":32},
+    {"type":"power","box":[170,432,140,140],"color":"#263149"},
+    {"type":"sessions","box":[470,138,480,425]}
+  ]
+}

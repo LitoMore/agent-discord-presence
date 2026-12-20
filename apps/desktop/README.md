@@ -2,6 +2,16 @@
 
 The desktop app uses MyGo 0.9.0's native Go UI toolkit. Both the main window and tray panel are drawn directly by the toolkit, without HTML, React, a webview, or a JavaScript frontend. The existing Node service remains shared with the CLI and agent adapters.
 
+## Window skins
+
+Pocket pager is the default when no skin has been selected. Existing selections, including Classic, are preserved. Each of the five built-in designs has a compact Overview and a matching expanded panel for Agents, Appearance, Summaries and Preferences. Click **Skins** or press **Cmd+K** on macOS (**Ctrl+K** on other desktops) to open the picker from any skinned page. The gold leaf on Canopy FM and the planet on Orbital radio also open it.
+
+Choose a page in the picker to expand the device. Switch pages with the five keys on its shell. **Overview** returns to the compact size and position. Resizing the editor leaves the compact device size alone. On macOS, drag the visible shell to move it and click through cutouts to the desktop.
+
+Each built-in skin has a matching menu bar device. Click a session to pin it and **Resume auto** to follow activity again. The two hardware keys open the main window and start or stop the service. On macOS, the spaces around the device and between its parts pass clicks through. Classic keeps the standard quick panel. Dialogs use the selected palette. **Skin default** follows the artwork. Select **Light** or **Dark** to override the panel lighting. The Discord preview has its own light and dark controls. See [the skin API and examples](SKINS.md) to build a custom layout with JSON and optional PNG or WebP artwork.
+
+Set `ADP_DESKTOP_SKIN` to a skin name (for example, `Pocket pager`) to override the initial selection at launch. Starting the app this way does not write preferences. Saving appearance settings persists the current selection.
+
 ## Run
 
 Requirements: Node.js 22+, Go 1.27.4+, and the Discord desktop app for live activity. Dependencies are pinned in the npm and Go lockfiles. Bun and frontend tooling are not required.
@@ -40,7 +50,11 @@ cd ../..
 npm run desktop:build
 ```
 
-MyGo builds the application icon from [the full-size logo](../../assets/logo.png). The sidebar and quick panel embed the same 256 px WebP used by the ChatGPT plugin. The menu bar uses [a monochrome template](assets/brand/tray.svg) so the system can tint it for light and dark backgrounds.
+In **Preferences → Appearance**, the **App icon** and **Menu bar icon** each have a **Follow skin** checkbox. Both follow the window skin by default. Click any icon to pin it independently, or clear the checkbox to keep the current choice. Check it again to resume following. These choices survive restarts. Changing the menu bar symbol leaves the quick panel on the window skin.
+
+Under **Agent icons**, choose a complete set or switch **Apply to** to one agent to mix styles. Import a PNG for one agent or a [folder of agent icons](SKINS.md#agent-icon-packs) for a reusable set. The default follows the window skin.
+
+On macOS the app icon changes in the Dock while Presence runs. Finder continues to use [the packaged logo](../../assets/logo.png). The menu bar templates adapt to light and dark backgrounds. Other desktops use the window and tray icon APIs where supported. These preferences stay local and do not change Discord activity artwork.
 
 MyGo writes packaged apps to `apps/desktop/build/`. The package includes the compiled service, prompts, presets, package metadata, setup documentation, and agent plugins. Node.js 22+ remains a runtime prerequisite for the shared service. Node discovery respects `ADP_NODE`, then PATH. On macOS/Linux, a GUI launch without Node on PATH asks the user's interactive login shell once (with a three-second timeout), allowing initialized nvm, fnm, and other managers to supply Node. Additional fallbacks cover manager environment variables, user shims, and common installer locations. Windows discovery also checks nvm-windows/fnm/Volta environment paths and official installer locations. Set `ADP_NODE` to an executable path for a custom installation; an invalid explicit override reports an error. Generated macOS/Linux hooks resolve Node again in the agent's environment, retain a stable installer symlink when available, and can be refreshed by reapplying setup. Windows hooks continue to use the bundled PATH-based plugins; direct hook configuration generation targets POSIX shells. Configure release signing and notarization separately before distribution.
 

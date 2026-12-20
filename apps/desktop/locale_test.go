@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -46,7 +47,7 @@ func TestLanguageSwitchPersistsAndUpdatesViews(t *testing.T) {
 	restored := newNativeApp(&Desktop{})
 	restored.prefsPath = a.prefsPath
 	restored.loadPreferences()
-	if restored.prefs != a.prefs {
+	if !reflect.DeepEqual(restored.prefs, a.prefs) {
 		t.Fatalf("preferences were not restored: got %+v, want %+v", restored.prefs, a.prefs)
 	}
 	if err := tt.Click("概览"); err != nil {
@@ -81,6 +82,9 @@ func TestLanguageSwitchPersistsAndUpdatesViews(t *testing.T) {
 func TestLanguageSelectionWithoutServiceSnapshot(t *testing.T) {
 	a := newNativeApp(&Desktop{})
 	tt := ui.NewTester(a.view, 760, 620)
+	if err := tt.Click("Skins & settings"); err != nil {
+		t.Fatal(err)
+	}
 	if err := tt.Click("Preferences"); err != nil {
 		t.Fatal(err)
 	}

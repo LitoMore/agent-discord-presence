@@ -1,0 +1,4 @@
+interface:
+  display_name: "Presence Skin Designer"
+  short_description: "Design and review desktop skins for Presence"
+  default_prompt: "Use $design-presence-skin to design a new Presence desktop skin and show its compact window, expanded panel, and menu bar popup."

@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-//go:embed assets/agents/* assets/brand/*
+//go:embed assets/agents/* assets/brand/* assets/skins/*.webp assets/skins/thumbs/*.webp assets/skins/icons/*
 var iconAssets embed.FS
 
 type agentArtwork struct{ Light, Dark ui.ImageSource }

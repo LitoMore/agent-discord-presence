@@ -19,12 +19,14 @@ import (
 
 // Desktop connects the UI to the same Node service and validators as the CLI.
 type Desktop struct {
-	mu     sync.Mutex
-	worker *exec.Cmd
-	input  io.WriteCloser
-	output chan string
-	main   *mygo.Window
-	panel  *mygo.Window
+	mu           sync.Mutex
+	worker       *exec.Cmd
+	input        io.WriteCloser
+	output       chan string
+	main         *mygo.Window
+	panel        *mygo.Window
+	panelOpening bool
+	panelStyle   trayStyle
 }
 
 func bridgePath() (string, error) {
@@ -142,11 +144,18 @@ func (d *Desktop) Call(ctx context.Context, payload string) (string, error) {
 }
 
 // OpenMain shows the full application from the tray panel.
-func (d *Desktop) OpenMain() { d.main.Show(); d.main.Restore(); d.main.Focus(); d.panel.Hide() }
+func (d *Desktop) OpenMain() {
+	d.DismissPanel()
+	d.main.Show()
+	d.main.Restore()
+	d.main.Focus()
+}
 
 // DismissPanel hides the tray panel, including on Escape.
 func (d *Desktop) DismissPanel() {
-	if d.panel != nil {
+	if d.panelOpening {
+		d.panel.Destroy()
+	} else if d.panel != nil {
 		d.panel.Hide()
 	}
 }

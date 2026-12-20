@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"runtime"
 	"strings"
 	"time"
 
@@ -27,6 +28,7 @@ func tablerIcon(name string) *ui.SVG {
 }
 
 var icons = map[string]*ui.SVG{
+	"adjust":      tablerIcon("adjustments-horizontal"),
 	"chevron":     tablerIcon("chevron-down"),
 	"radio":       tablerIcon("broadcast"),
 	"Overview":    tablerIcon("activity"),
@@ -39,7 +41,7 @@ var icons = map[string]*ui.SVG{
 	"refresh":     tablerIcon("refresh"),
 }
 
-var navPages = []string{"Overview", "Agents", "Appearance", "Summaries"}
+var panelPages = [...]string{"Overview", "Agents", "Appearance", "Summaries", "Preferences"}
 var descriptions = map[string]string{"Overview": "Your agents at work, at a glance.", "Agents": "Connect once. Keep your work in sync.", "Appearance": "Make every line feel like you.", "Summaries": "Turn your work into a clear, concise activity.", "Preferences": "Manage appearance and your local service."}
 
 func muted(c *ui.Context, text string) ui.Element {
@@ -81,10 +83,11 @@ func (a *nativeApp) theme(c *ui.Context) {
 		t.Surface = ui.Hex("#f7f7f6")
 		t.Border = ui.Hex("#e7e7e7")
 	}
-	c.SetTheme(t)
+	c.SetTheme(a.skinTheme(c, t))
 }
 func (a *nativeApp) view(c *ui.Context) {
 	a.theme(c)
+	a.input.popup = false
 	if a.page != "Agents" {
 		a.pluginTooltipAnchors = nil
 	}
@@ -93,6 +96,31 @@ func (a *nativeApp) view(c *ui.Context) {
 		c.Root().Background(ui.Transparent)
 	}
 	c.After(time.Second)
+	skinned := a.validSkin(a.prefs.Skin) != classicSkin
+	a.syncWindowChrome(skinned)
+	if (skinned || a.page == "Overview") && !a.modalOpen() && c.Shortcut(ui.Cmd, ui.KeyK) {
+		a.toolsOpen = true
+	}
+	if skinned {
+		// Descendant buttons and scrollbar thumbs win the hit test before
+		// the parent drag handle. Plain artwork and labels move the window.
+		theme := *t
+		if runtime.GOOS == "darwin" {
+			c.Root().Background(ui.Transparent)
+		} else {
+			c.Root().Background(t.Background)
+		}
+		body := a.expandedPanel
+		if a.page == "Overview" {
+			theme.Font = a.skinFont()
+			body = a.skinView
+		}
+		ui.Themed(c, &theme).Background(ui.Transparent).Fill().DragWindow().Children(func() { body(c) })
+		a.dialogs(c)
+		a.endShape()
+		return
+	}
+	a.resetInput()
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
 		a.sidebar(c)
 		ui.Column(c).Grow(1).MinWidth(0).Background(t.Background).Children(func() {
@@ -105,6 +133,9 @@ func (a *nativeApp) view(c *ui.Context) {
 							ui.Text(c, a.t(a.page)).FontSize(25).FontWeight(600)
 							ui.Text(c, a.t(descriptions[a.page])).FontSize(12).TextColor(t.TextMuted)
 						})
+						if a.page == "Overview" {
+							a.skinPicker(c)
+						}
 						label := "Start service"
 						if a.running() {
 							label = "Stop service"
@@ -148,11 +179,16 @@ func (a *nativeApp) view(c *ui.Context) {
 			})
 		})
 	})
+	a.dialogs(c)
+}
+func (a *nativeApp) dialogs(c *ui.Context) {
+	a.skinDialogs(c)
+	a.agentIconDialog(c)
 	a.setupDialog(c)
 	a.removalDialog(c)
 	a.pluginInstallDialog(c)
 	a.pluginRemovalDialog(c)
-	if c.Shortcut(ui.Cmd, ui.KeyS) {
+	if !a.modalOpen() && c.Shortcut(ui.Cmd, ui.KeyS) {
 		a.saveEditor()
 	}
 }
@@ -168,13 +204,14 @@ func (a *nativeApp) sidebar(c *ui.Context) {
 	ui.Column(c).Width(184).Shrink(0).Background(background).BorderWidth(0, 1, 0, 0).BorderColor(t.Border).Padding(0, 12, 15, 12).Children(func() {
 		ui.Box(c).Height(44).Shrink(0).DragWindow()
 		ui.Row(c).Gap(10).Padding(18, 7, 30, 7).Children(func() {
-			ui.Image(c, presenceLogo).Size(38, 38).Fit(ui.Contain)
+			a.skinBadge(c, 38)
 			ui.Column(c).Gap(2).Children(func() {
 				ui.Text(c, "Presence").FontSize(19).FontWeight(600)
 				ui.Text(c, a.t("STAY IN SYNC")).FontSize(9).LetterSpacing(1.2).TextColor(t.TextMuted)
 			})
 		})
-		for _, page := range navPages {
+		// Preferences has a dedicated button at the bottom of the sidebar.
+		for _, page := range panelPages[:len(panelPages)-1] {
 			button := ui.ButtonBase(c.Key(page)).Label(a.t(page)).Padding(10, 12).Gap(10).Radius(7).Margin(0, 0, 5, 0)
 			if a.page == page {
 				button.Background(t.Accent.Alpha(.10)).TextColor(t.Accent)
@@ -190,7 +227,7 @@ func (a *nativeApp) sidebar(c *ui.Context) {
 					ui.Text(c, fmt.Sprint(len(a.sessions()))).FontSize(10)
 				}
 			})
-			button.OnClick(func() { a.page = page; a.notice = ""; a.edit = nil })
+			button.OnClick(func() { a.openPage(page) })
 		}
 		ui.Spacer(c)
 		ui.Row(c).Gap(7).Padding(12, 8).Children(func() {
@@ -229,7 +266,7 @@ func (a *nativeApp) pageView(c *ui.Context) {
 	case "Preferences":
 		a.preferencesView(c)
 	}
-	if a.notice != "" {
+	if a.notice != "" && a.validSkin(a.prefs.Skin) == classicSkin {
 		ui.Text(c, a.t(a.notice)).FontSize(11).TextColor(c.Theme().Success).Margin(18, 0, 0, 0).Role(ui.RoleStatus)
 	}
 }
@@ -272,7 +309,7 @@ func (a *nativeApp) overview(c *ui.Context) {
 			ui.Text(c, a.t(title)).FontSize(14).FontWeight(500)
 			muted(c, a.t(help)).TextAlign(ui.Center)
 			if a.running() {
-				ui.Button(c, a.t("Set up an agent")).Margin(5, 0, 0, 0).OnClick(func() { a.page = "Agents" })
+				ui.Button(c, a.t("Set up an agent")).Margin(5, 0, 0, 0).OnClick(func() { a.openPage("Agents") })
 			}
 		})
 	}
@@ -333,7 +370,7 @@ func (a *nativeApp) sessionRow(c *ui.Context, s session, compact bool) {
 		if compact {
 			size = 29
 		}
-		a.agentIcon(c, s.agent(), size)
+		a.panelMark(c, s.agent(), size, selected)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 			ui.Row(c).Gap(6).Children(func() {
 				ui.Text(c, a.agentLabel(s.agent())).FontSize(12).FontWeight(500).Grow(1)
@@ -367,14 +404,19 @@ func (a *nativeApp) sessionRow(c *ui.Context, s session, compact bool) {
 			})
 		})
 	})
-	row.OnClick(func() { a.dispatch(map[string]any{"action": "pin", "key": s.Key}, "Session pinned.") })
+	row.OnClick(func() { a.pinSession(s) })
 }
 func (a *nativeApp) agentsView(c *ui.Context) {
 	t := c.Theme()
 	tips := pluginTooltips{previous: a.pluginTooltipAnchors}
 	ui.Row(c).AlignItems(ui.Center).Gap(12).Margin(0, 0, 14, 0).Children(func() {
-		ui.Text(c, a.t("Your agents")).FontSize(13).FontWeight(600).Grow(1)
-		muted(c, a.t("%d agents", len(a.agents())))
+		w, _ := c.Size()
+		if w >= 980 || a.validSkin(a.prefs.Skin) == classicSkin {
+			ui.Text(c, a.t("Your agents")).FontSize(13).FontWeight(600).Grow(1)
+		} else {
+			ui.Spacer(c)
+		}
+		muted(c, a.t("%d agents", len(a.agents()))).SingleLine()
 		refreshLabel := a.t("Refresh plugin list")
 		refresh := ui.Button(c.Key("refresh-plugins"), "").Size(30, 30).Padding(0).Center().Shrink(0).
 			Label(refreshLabel).Disabled(a.busy || a.installingPlugin())
@@ -401,7 +443,7 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 			}
 		}
 		ui.Row(c.Key("agent-"+id)).Gap(12).Padding(16, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-			a.agentIcon(c, id, 36)
+			a.panelMark(c, id, 36, false)
 			description := ui.Column(c).Grow(1).MinWidth(0).Gap(4)
 			tips.show(c, description, strings.TrimSpace(agent.Version+"\n"+a.agentText(agent.ID, agent.Description)))
 			description.Children(func() {
@@ -487,6 +529,7 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 				return
 			}
 			ui.Button(c.Key("manage-"+id), "⋯").Label(a.t("Manage %s integration", a.agentLabel(id))).Disabled(a.busy).Menu(func(m *ui.Menu) {
+				a.input.popup = true
 				if (!agent.Plugin || agent.ManagedIntegration) && m.Item(a.t("Remove integration…")).Danger().Chosen() {
 					a.dispatch(map[string]any{"action": "uninstall-preview", "agent": id}, "")
 				}
@@ -516,18 +559,17 @@ func (a *nativeApp) agentsView(c *ui.Context) {
 		ui.Text(c, a.t("One service. Individual settings.")).FontSize(12).FontWeight(500)
 		muted(c, a.t("Agents inherit global settings. Override their summary model and appearance individually."))
 	})
-	ui.Button(c, a.t("Manage agent settings")).OnClick(func() { a.page = "Summaries"; a.edit = nil })
+	ui.Button(c, a.t("Manage agent settings")).OnClick(func() { a.openPage("Summaries") })
 	a.pluginTooltipAnchors = tips.hovered
 }
 func (a *nativeApp) settingsView(c *ui.Context) {
-	t := c.Theme()
 	options := []string{"Global · All agents"}
 	for _, agent := range a.agents() {
 		options = append(options, agent.Name)
 	}
 	ui.Row(c).Gap(14).Margin(0, 0, 22, 0).Children(func() {
 		caption := muted(c, a.t("Settings scope")).Grow(1)
-		if a.selectValue(c.Key("scope"), &a.scope, options).LabelledBy(caption).Width(190).Changed() {
+		if a.selectValue(c.Key("scope"), &a.scope, options).LabelledBy(caption).Width(222).Changed() {
 			a.edit = nil
 		}
 	})
@@ -547,15 +589,20 @@ func (a *nativeApp) settingsView(c *ui.Context) {
 		} else {
 			a.summaryForm(c, e)
 		}
-		ui.Row(c).Gap(10).Margin(20, 0, 0, 0).Padding(17, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
-			label := "Restore defaults"
-			if e.Scope != "global" {
-				label = "Inherit global"
-			}
-			ui.Button(c, a.t(label)).FontSize(11).OnClick(a.resetEditor)
-			ui.Spacer(c)
-			ui.PrimaryButton(c, a.t("Save changes")).Disabled(!e.Dirty).OnClick(a.saveEditor)
-		})
+		if a.validSkin(a.prefs.Skin) == classicSkin {
+			ui.Column(c).Margin(20, 0, 0, 0).Children(func() { a.editorActions(c, e, 17) })
+		}
+	})
+}
+func (a *nativeApp) editorActions(c *ui.Context, e *editor, padding float32) {
+	ui.Row(c).Gap(10).Shrink(0).Padding(padding, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(c.Theme().Border).Children(func() {
+		label := "Restore defaults"
+		if e.Scope != "global" {
+			label = "Inherit global"
+		}
+		ui.Button(c, a.t(label)).FontSize(11).OnClick(a.resetEditor)
+		ui.Spacer(c)
+		ui.PrimaryButton(c, a.t("Save changes")).Disabled(!e.Dirty).OnClick(a.saveEditor)
 	})
 }
 func (a *nativeApp) field(c *ui.Context, label string, value *string, placeholder, help string, maxLength int) bool {
@@ -666,20 +713,25 @@ func (a *nativeApp) summaryForm(c *ui.Context, e *editor) {
 }
 func (a *nativeApp) preferencesView(c *ui.Context) {
 	t := c.Theme()
-	heading(c, a.t("Language"), "")
-	ui.Column(c.Key("language")).Gap(7).Margin(0, 0, 26, 0).Children(func() {
-		caption := ui.Text(c, a.t("Interface language")).FontSize(12)
-		if a.selectValue(c, &a.prefs.Language, []string{languageEnglish, languageChinese}).LabelledBy(caption).FillWidth().Changed() {
-			a.savePreferences()
-		}
+	ui.Row(c).Gap(12).Margin(0, 0, 16, 0).Children(func() {
+		ui.Column(c.Key("language")).Grow(1).MinWidth(0).Gap(6).Children(func() {
+			caption := ui.Text(c, a.t("Interface language")).FontSize(12)
+			if a.selectValue(c, &a.prefs.Language, []string{languageEnglish, languageChinese}).LabelledBy(caption).FillWidth().Changed() {
+				a.savePreferences()
+			}
+		})
+		ui.Column(c.Key("theme")).Grow(1).MinWidth(0).Gap(6).Children(func() {
+			caption := ui.Text(c, a.t("Theme")).FontSize(12)
+			if a.selectValue(c, &a.prefs.Theme, []string{"System", "Light", "Dark"}).LabelledBy(caption).FillWidth().Changed() {
+				a.savePreferences()
+			}
+		})
 	})
 	heading(c, a.t("Appearance"), "")
-	ui.Column(c).Gap(7).Children(func() {
-		caption := ui.Text(c, a.t("Theme")).FontSize(12)
-		if a.selectValue(c, &a.prefs.Theme, []string{"System", "Light", "Dark"}).LabelledBy(caption).FillWidth().Changed() {
-			a.savePreferences()
-		}
-	})
+	a.skinSettings(c)
+	a.iconPicker(c, appIcon)
+	a.iconPicker(c, menuIcon)
+	a.agentIconPicker(c)
 	if a.data == nil {
 		return
 	}
@@ -1094,11 +1146,23 @@ func (a *nativeApp) activityImage(c *ui.Context, act *activity, s *session, dc *
 }
 func (a *nativeApp) trayView(c *ui.Context) {
 	a.theme(c)
-	t := c.Theme()
 	c.After(time.Second)
-	ui.Column(c).Fill().Padding(20).Children(func() {
+	if a.validSkin(a.prefs.Skin) == classicSkin {
+		a.trayInput.reset(a.bridge.panel)
+		a.classicTray(c)
+	} else {
+		a.deviceTray(c)
+	}
+	if c.Shortcut(0, ui.KeyEscape) || c.Shortcut(ui.Cmd, ui.KeyW) {
+		a.bridge.DismissPanel()
+	}
+}
+
+func (a *nativeApp) classicTray(c *ui.Context) {
+	t := c.Theme()
+	ui.Column(c).Fill().Background(t.Background).Padding(20).Children(func() {
 		ui.Row(c).Gap(8).Margin(0, 0, 24, 0).Children(func() {
-			ui.Image(c, presenceLogo).Size(26, 26).Fit(ui.Contain)
+			a.skinBadge(c, 26)
 			ui.Text(c, "Presence").FontSize(15).FontWeight(600).Grow(1)
 			muted(c, a.connection()).FontSize(10)
 		})
@@ -1108,7 +1172,7 @@ func (a *nativeApp) trayView(c *ui.Context) {
 			if s != nil {
 				id = s.agent()
 			}
-			a.agentIcon(c, id, 48)
+			a.panelMark(c, id, 48, true)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 				label := "Agent Discord Presence"
 				if s != nil {
@@ -1158,9 +1222,4 @@ func (a *nativeApp) trayView(c *ui.Context) {
 			ui.Button(c, a.t(label)).FontSize(11).Disabled(a.busy || a.data == nil).OnClick(a.power)
 		})
 	})
-	if c.Shortcut(0, ui.KeyEscape) || c.Shortcut(ui.Cmd, ui.KeyW) {
-		if a.bridge.panel != nil {
-			a.bridge.panel.Hide()
-		}
-	}
 }

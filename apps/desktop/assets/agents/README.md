@@ -10,6 +10,6 @@ These assets identify supported third-party agents. Their names and logos belong
 | Pi | [Official Pi site](https://pi.dev), `logo-auto.svg` |
 | DeepSeek Harness | The same LobeHub package, `light/deepseek-color.png`, matching the colored presence preset. The [official Harness FishLogo](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-primitives/src/FishLogo.tsx) silhouette is also retained as a reference SVG. |
 
-Codex and DeepSeek retain their brand colors in both themes. OpenCode selects the monochrome variant appropriate to the UI theme. Logos keep their proportions with `ui.Contain`; profile photos use `ui.Cover`.
+Classic defaults to the original artwork. Pocket pager uses hand-drawn LCD glyphs. The other built-in skins render foil, relief, luminous and dial treatments from local silhouettes. [Agent icon packs](../../SKINS.md#agent-icon-packs) can replace these locally, including individual plugin icons. OpenCode has light and dark brand variants. Logos keep their proportions with `ui.Contain` and profile photos use `ui.Cover`.
 
 LobeHub and Harness license texts are included alongside the assets. The app's live Discord activity images continue to follow the user's presence settings.

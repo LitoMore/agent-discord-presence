@@ -151,6 +151,12 @@ type recentEvent struct {
 	Agent, State string
 }
 type preferences struct {
+	AgentIconPack string            `json:"agentIconPack,omitempty"`
+	AgentIcons    map[string]string `json:"agentIcons,omitempty"`
+	// Empty means follow the window skin, independently for each icon.
+	AppIcon      string `json:"appIcon,omitempty"`
+	MenuBarIcon  string `json:"menuBarIcon,omitempty"`
+	Skin         string `json:"skin"`
 	Language     string `json:"language"`
 	Theme        string `json:"theme"`
 	PreviewTheme string `json:"previewTheme"`
@@ -182,6 +188,22 @@ type nativeApp struct {
 	bridge                              *Desktop
 	data                                *snapshot
 	page, scope                         string
+	windowPreview                       string
+	sizedFor                            string
+	windowAnchor, autoFrame             mygo.Rectangle
+	windowSizes                         map[string]skinSize
+	skinImage                           *cutout
+	input, trayInput                    skinInput
+	toolsOpen, sessionsOpen             bool
+	nativeButtonsHidden                 bool
+	skinMarks                           map[markKey]*ui.Bitmap
+	agentPacks                          map[string]agentPack
+	markRevision                        uint64
+	markPickerOpen                      bool
+	markTarget                          string
+	markError                           string
+	userSkins                           map[string]*skinPack
+	skinWarning                         string
 	edit                                *editor
 	prefs                               preferences
 	prefsPath                           string
@@ -213,12 +235,13 @@ type nativeApp struct {
 	closed                              atomic.Bool
 	cancel                              context.CancelFunc
 	updateTrayMenu                      func()
+	iconTargets                         [2]iconTarget
 	// Tests substitute a command runner without starting a GUI or a daemon.
 	dispatch func(map[string]any, string)
 }
 
 func newNativeApp(d *Desktop) *nativeApp {
-	a := &nativeApp{bridge: d, page: "Overview", scope: "Global · All agents", prefs: preferences{Language: languageEnglish, Theme: "System", PreviewTheme: "Dark"}, images: map[string]*ui.Bitmap{}, imagePending: map[string]bool{}}
+	a := &nativeApp{bridge: d, page: "Overview", scope: "Global · All agents", prefs: preferences{Skin: defaultSkin, Language: languageEnglish, Theme: "System", PreviewTheme: "Dark"}, images: map[string]*ui.Bitmap{}, imagePending: map[string]bool{}}
 	a.dispatch = a.execute
 	return a
 }
@@ -233,12 +256,19 @@ func (a *nativeApp) invalidate() {
 		a.bridge.panel.Invalidate()
 	}
 }
-func (a *nativeApp) start() {
-	a.live = true
+func (a *nativeApp) loadInitialPreferences() {
 	if dir, err := mygo.App.Path(mygo.PathUserData); err == nil {
 		a.prefsPath = filepath.Join(dir, "appearance.json")
 	}
 	a.loadPreferences()
+	if skin := os.Getenv("ADP_DESKTOP_SKIN"); skin != "" && a.validSkin(skin) == skin {
+		a.prefs.Skin = skin
+	}
+}
+
+func (a *nativeApp) start() {
+	a.live = true
+	a.applySkin()
 	mygo.Theme.SetSource(mygo.ThemeSource(strings.ToLower(a.prefs.Theme)))
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
@@ -476,6 +506,7 @@ func (a *nativeApp) accept(response *desktopResponse) {
 	}
 }
 func (a *nativeApp) loadPreferences() {
+	a.reloadPacks()
 	if data, err := os.ReadFile(a.prefsPath); err == nil {
 		prefs := a.prefs
 		if json.Unmarshal(data, &prefs) == nil {
@@ -491,9 +522,15 @@ func (a *nativeApp) loadPreferences() {
 	if a.prefs.PreviewTheme != "Light" {
 		a.prefs.PreviewTheme = "Dark"
 	}
+	if a.prefs.Skin == "" {
+		a.prefs.Skin = defaultSkin
+	}
+	a.prefs.Skin = a.validSkin(a.prefs.Skin)
+	a.validateIcons()
 }
 func (a *nativeApp) savePreferences() {
 	if a.live {
+		a.retireStaleTray()
 		mygo.Theme.SetSource(mygo.ThemeSource(strings.ToLower(a.prefs.Theme)))
 		if a.updateTrayMenu != nil {
 			a.updateTrayMenu()

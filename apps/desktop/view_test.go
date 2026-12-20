@@ -16,6 +16,7 @@ import (
 
 func fixtureApp() *nativeApp {
 	a := newNativeApp(&Desktop{})
+	a.prefs.Skin = classicSkin // These fixtures exercise the sidebar and Classic forms.
 	base := settings{Enabled: true, MaxLength: 72, Service: "session", APIKeyEnv: "OPENAI_API_KEY", Presence: map[string]any{}}
 	var data snapshot
 	_ = json.Unmarshal([]byte(`{"status":{"discord":"dry-run","activityAcknowledged":false,"pid":42,"selected":"codex:one","sessions":[{"key":"codex:one","agent":"codex","state":"working","summary":{"topic":"Designing the desktop app","subtitle":"Refining native UI"}},{"key":"claude-code:two","agent":"claude-code","state":"waiting","summary":{"topic":"Updating project docs"}}]},"configuration":{},"configPath":"/tmp/presence/config.json","socketPath":"/tmp/presence/service.sock","version":"0.0.3"}`), &data)
@@ -191,7 +192,7 @@ func TestDraftPreviewPreservesUnicodeAndDoesNotPublish(t *testing.T) {
 }
 
 func TestTrayTemplate(t *testing.T) {
-	mask, err := png.Decode(bytes.NewReader(trayIcon()))
+	mask, err := png.Decode(bytes.NewReader(builtInIcons[classicSkin][menuIcon]().png()))
 	if err != nil {
 		t.Fatal(err)
 	}
