@@ -42,7 +42,7 @@ type markKey struct {
 
 var markSources = sync.OnceValue(func() map[string]image.Image {
 	sources := make(map[string]image.Image)
-	for id, file := range map[string]string{"codex": "codex-light.png", "claude-code": "claude-code.png", "deepseek-harness": "deepseek-color.png"} {
+	for id, file := range map[string]string{"codex": "codex-light.png", "claude-code": "claude-code.png", "deepseek-harness": "deepseek-color.png", "antigravity": "antigravity-color.png"} {
 		im, _, err := image.Decode(bytes.NewReader(mustIconData("agents/" + file)))
 		if err != nil {
 			panic(err)
@@ -62,6 +62,7 @@ var lcdGlyphs = map[string][16]uint16{
 	"claude-code":      {0, 0, 0x3ffc, 0x3ffc, 0x399c, 0x399c, 0x399c, 0xffff, 0xffff, 0x3ffc, 0x3ffc, 0x1a58, 0x1a58, 0x1a58, 0, 0},
 	"opencode":         {0x3ffc, 0x3ffc, 0x3ffc, 0x381c, 0x381c, 0x381c, 0x381c, 0x381c, 0x399c, 0x3a5c, 0x399c, 0x3a5c, 0x381c, 0x3ffc, 0x3ffc, 0x3ffc},
 	"pi":               {0, 0x3ff0, 0x3ff0, 0x3ff0, 0x3830, 0x3830, 0x3830, 0x3ff0, 0x3fce, 0x3fce, 0x380e, 0x380e, 0x380e, 0x380e, 0, 0},
+	"antigravity":      {0, 0x03c0, 0x07e0, 0x07e0, 0x0ff0, 0x0ff0, 0x1ff8, 0x1ff8, 0x1ff8, 0x3c3c, 0x381c, 0x381c, 0x700e, 0x6006, 0xc003, 0},
 	"deepseek-harness": {0, 0, 0x01a0, 0x1fe3, 0x3fb7, 0x7f1e, 0xffce, 0xc7ec, 0xc3fc, 0x61fc, 0x30f8, 0x1cf8, 0x0ffc, 0x03c0, 0, 0},
 }
 

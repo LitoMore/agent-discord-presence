@@ -92,7 +92,10 @@ export function resolveSettings(config: Configuration, agent?: Agent): Settings 
   for (const layer of [resolvePresets(presets), resolvePresets(agentPresets), base, explicit]) {
     result = mergeSettings(result, layer);
   }
-  return validateBase(result);
+  const settings = validateBase(result);
+  // Antigravity's native hooks provide lifecycle metadata only.
+  if (agent === 'antigravity') settings.summaryTriggers = [];
+  return settings;
 }
 export function loadSettings(): Configuration {
   const path = settingsPath();

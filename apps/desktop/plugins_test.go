@@ -396,7 +396,7 @@ func TestFreshDesktopHasNoPreinstalledPlugins(t *testing.T) {
 	a := fixtureApp()
 	a.page = "Agents"
 	tt := ui.NewTester(a.view, 1120, 820)
-	if len(a.agents()) != 5 || !tt.HasText("Pi") {
+	if len(a.agents()) != len(agentIDs) || !tt.HasText("Pi") || !tt.HasText("Antigravity") {
 		t.Fatal("external plugins must not be preinstalled")
 	}
 	saveTestImage(t, tt, "agents-no-plugins.png")

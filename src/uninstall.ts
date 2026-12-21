@@ -10,6 +10,7 @@ import {pluginPolicy} from './agent-plugins.js';
 import {catalogFor, selectEvents, selectionWarnings, validateEvents, type IntegrationEvent} from './integration-events.js';
 import {entryContent, parseEntry, policyPath, policyManaged, policyContent} from './integration-config.js';
 import {nodeLauncher} from './node-runtime.js';
+import {hookConfigKey, groupedHook, hookEvents, isHookAgent} from './adapters/hooks.js';
 
 export interface UninstallPlan {
   agent: Agent;
@@ -34,6 +35,7 @@ export function integrationPath(agent: Agent): string {
   switch (agent) {
     case 'codex': return join(homedir(), '.codex/hooks.json');
     case 'claude-code': return join(homedir(), '.claude/settings.json');
+    case 'antigravity': return join(homedir(), '.gemini/config/hooks.json');
     case 'opencode': return join(homedir(), '.config/opencode/plugins/agent-presence.ts');
     case 'pi': return join(homedir(), '.pi/agent/extensions/agent-presence.ts');
     case 'deepseek-harness': return '';
@@ -42,7 +44,7 @@ export function integrationPath(agent: Agent): string {
 }
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const cli = fileURLToPath(new URL('./cli.js', import.meta.url));
-const referencesPresence = (text: string) => /agent-discord-presence|agent-presence|\badp\b|\bhook\s+(?:codex|claude-code)\b/.test(text) || text.includes(cli);
+const referencesPresence = (text: string) => /agent-discord-presence|agent-presence|\badp\b|\bhook\s+(?:codex|claude-code|antigravity)\b/.test(text) || text.includes(cli);
 
 // Recognize only a simple invocation, never shell pipelines, expansions, or wrappers.
 // This also decodes the POSIX quoting used by the configuration generator.
@@ -99,7 +101,8 @@ function installationFiles() {
 }
 type IdentifyFile = ReturnType<typeof installationFiles>;
 async function ownedHook(value: unknown, agent: Agent, identify: IdentifyFile): Promise<boolean> {
-  if (!isObject(value) || value.type !== 'command' || typeof value.command !== 'string') return false;
+  if (!isObject(value) || typeof value.command !== 'string') return false;
+  if (value.type !== 'command' && !(agent === 'antigravity' && value.type === undefined)) return false;
   const words = commandWords(value.command);
   if (!words) return false;
   if (words[0] === 'env' || words[0] === '/usr/bin/env') words.shift();
@@ -115,19 +118,39 @@ async function ownedHook(value: unknown, agent: Agent, identify: IdentifyFile): 
 }
 export async function removeHooks(source: string, agent: Agent, selected?: string[], replacementCommand?: string): Promise<{after: string; details: string[]; uncertain: boolean; installedEvents: string[]; removedEvents: string[]}> {
   const config: unknown = JSON.parse(source);
-  if (!isObject(config) || (config.hooks !== undefined && !isObject(config.hooks))) throw new Error('Invalid hooks configuration');
+  const native = agent === 'antigravity';
+  const key = hookConfigKey(agent);
+  if (!isObject(config)) throw new Error('Invalid hooks configuration');
+  const target = config[key];
+  if (target !== undefined && !isObject(target)) throw new Error('Invalid hooks configuration');
   const details: string[] = [];
   const identify = installationFiles();
   const installed = new Set<string>(), removed = new Set<string>();
   let uncertain = false;
-  if (isObject(config.hooks)) {
-    for (const [event, groups] of Object.entries(config.hooks)) {
+  if (native) {
+    // A portable hooks file or an existing ADP registration under another
+    // name needs review before adding our native named definition.
+    for (const [name, definition] of Object.entries(config)) {
+      if (name !== key && (name === 'hooks' || /\bhook\s+antigravity\b/.test(JSON.stringify(definition)))) uncertain = true;
+    }
+  }
+  if (isObject(target)) {
+    for (const [event, groups] of Object.entries(target)) {
+      if (native && event === 'enabled' && typeof groups === 'boolean') {
+        if (!groups) uncertain = true;
+        continue;
+      }
+      if (native && !hookEvents.antigravity.some(id => id === event)) { uncertain = true; continue; }
       if (!Array.isArray(groups)) throw new Error('Invalid hooks configuration');
       const remaining: unknown[] = [];
-      for (const group of groups) {
+      // Native Antigravity lifecycle handlers are flat. Tool handlers, like
+      // Codex and Claude Code handlers, are nested inside matcher groups.
+      const grouped = groupedHook(agent, event);
+      for (const group of grouped ? groups : [{hooks: groups}]) {
         if (!isObject(group) || !Array.isArray(group.hooks)) throw new Error('Invalid hooks configuration');
         const hooks: unknown[] = [];
         for (const hook of group.hooks) {
+          if (native && (!isObject(hook) || typeof hook.command !== 'string')) throw new Error('Invalid hook command');
           if (await ownedHook(hook, agent, identify)) {
             installed.add(event);
             if (selected === undefined || selected.includes(event)) {
@@ -138,14 +161,15 @@ export async function removeHooks(source: string, agent: Agent, selected?: strin
           if (referencesPresence(JSON.stringify(hook))) uncertain = true;
           hooks.push(hook);
         }
-        if (hooks.length === group.hooks.length) { remaining.push({...group, hooks}); continue; }
+        if (!grouped) { remaining.push(...hooks); continue; }
         // A matcher group with no hooks cannot execute anything. Retain every
         // group that still contains another hook, including all its metadata.
-        if (hooks.length) remaining.push({...group, hooks});
+        if (hooks.length || !group.hooks.length) remaining.push({...group, hooks});
       }
-      config.hooks[event] = remaining;
-      if (groups.length && !remaining.length) delete config.hooks[event];
+      target[event] = remaining;
+      if (groups.length && !remaining.length) delete target[event];
     }
+    if (native && removed.size && !Object.keys(target).length) delete config[key];
   }
   const indent = source.match(/\n([\t ]+)"/)?.[1] ?? '  ';
   const newline = source.includes('\r\n') ? '\r\n' : '\n';
@@ -170,7 +194,7 @@ async function inspect(agent: Agent, path?: string, events?: string[]) {
   if (events !== undefined) events = validateEvents(agent, events, false);
   if (path !== undefined && (typeof path !== 'string' || !path.trim() || path.includes('\0'))) throw new Error('Invalid integration path');
   const plan: UninstallPlan = {agent, path: policy ? policyPath(agent) : path === undefined ? integrationPath(agent) : resolve(path),
-    status: 'not-found', kind: agent === 'codex' || agent === 'claude-code' ? 'hooks' : policy ? 'managed' : 'entry', count: 0, details: [], revision: '',
+    status: 'not-found', kind: isHookAgent(agent) ? 'hooks' : policy ? 'managed' : 'entry', count: 0, details: [], revision: '',
     manualReview: false, installedEvents: [], selectedEvents: [], catalog: catalogFor(agent), warnings: [], partial: events !== undefined,
     note: 'No recognized integration was found at this path. Check project configuration and plugin-manager installations separately.'};
   let before: string | undefined, after: string | undefined, mode = 0o600;

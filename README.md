@@ -2,7 +2,7 @@
 
 ![](assets/readme-cover.webp)
 
-Show your active Codex, Claude Code, OpenCode, Pi, or DeepSeek Harness session on Discord with Rich Presence. You can also share an activity on demand from ChatGPT desktop.
+Show your active Codex, Claude Code, OpenCode, Pi, DeepSeek Harness, or Antigravity session on Discord with Rich Presence. You can also share an activity on demand from ChatGPT desktop.
 
 > [!NOTE]\
 > This project is in early development, so expect frequent changes.
@@ -51,6 +51,10 @@ The [local plugin](USAGE.md#chatgpt-desktop) includes a ChatGPT skill and option
 ### Pi
 
 Run `pi install npm:agent-discord-presence`, then restart Pi or run `/reload`. The [Pi package](USAGE.md#pi) starts the service automatically. Use `/adp` to check your session or `/adp clear` to pause sharing.
+
+### Antigravity
+
+Start the shared service, run `adp setup antigravity --profile recommended` on macOS or Linux, then start a new conversation. [Antigravity hooks](USAGE.md#antigravity) share activity status without sending conversation text for summaries.
 
 ### Other agents
 

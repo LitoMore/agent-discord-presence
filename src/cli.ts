@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {startDaemon} from './daemon.js';
 import {request, summaryTarget, publishSummary} from './client.js';
 import {agents, type Agent} from './protocol.js';
-import {hookConfig, runHook} from './adapters/hooks.js';
+import {hookConfig, isHookAgent, runHook} from './adapters/hooks.js';
 import {catalogFor, selectEvents, scenariosFor} from './integration-events.js';
 import {eventFlags, runManagement} from './setup-cli.js';
 import {entryContent} from './integration-config.js';
@@ -23,7 +23,7 @@ const help = `agent-discord-presence
   chatgpt clear             Remove only the ChatGPT activity
   pin AGENT:SESSION_ID      Select one session
   unpin                     Resume automatic selection
-  config codex|claude-code  Print hook JSON using this checkout's CLI
+  config codex|claude-code|antigravity  Print hook JSON using this checkout's CLI
   config opencode|pi        Print a local plugin/extension entry file
   uninstall AGENT           Remove Presence hooks or a plugin/extension entry
   uninstall AGENT --dry-run Preview removal without changing any files
@@ -33,7 +33,7 @@ const help = `agent-discord-presence
   plugin update AGENT       Update an ADP-managed npm or GitHub plugin
   events AGENT              List supported events and dependencies
   scenarios AGENT           List activity scenarios and their event combinations
-  hook codex|claude-code    Receive a lifecycle hook on stdin
+  hook codex|claude-code|antigravity    Receive a lifecycle hook on stdin
   prompt [PRESET]           Print the default prompt, preferences, and output schema
   preset list              List available configuration presets
   preset show NAME...      Preview presets; later names take precedence
@@ -161,7 +161,7 @@ async function main() {
     return;
   }
   if (command === 'hook') {
-    if (argument === 'codex' || argument === 'claude-code') await runHook(argument);
+    if (isHookAgent(argument)) await runHook(argument);
     return;
   }
   if (command === 'config') {
@@ -183,13 +183,13 @@ async function main() {
       console.log(JSON.stringify({path: settingsPath(), ...(agent ? {agent, ...resolveSettings(config, agent), overrides: config.agents?.[agent] ?? {}} : {...config, ...resolveSettings(config)})}, null, 2));
       return;
     }
-    if (argument === 'codex' || argument === 'claude-code') {
+    if (isHookAgent(argument)) {
       if (process.platform === 'win32') throw new Error('On Windows, install the CLI on PATH and use the bundled plugin hooks');
       const cli = nodeCommand(fileURLToPath(import.meta.url));
       console.log(JSON.stringify(hookConfig(argument, cli, selectEvents(argument, eventFlags(values))), null, 2));
     } else if (argument === 'opencode' || argument === 'pi') {
       console.log(entryContent(argument, selectEvents(argument, eventFlags(values))));
-    } else throw new Error('Choose codex, claude-code, opencode, or pi');
+    } else throw new Error('Choose codex, claude-code, antigravity, opencode, or pi');
     return;
   }
   if (command === 'start') {

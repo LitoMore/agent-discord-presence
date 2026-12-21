@@ -1,0 +1,49 @@
+{
+  "agent-discord-presence": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "agent-discord-presence hook antigravity",
+        "timeout": 2
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "agent-discord-presence hook antigravity",
+        "timeout": 2
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agent-discord-presence hook antigravity",
+            "timeout": 2
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agent-discord-presence hook antigravity",
+            "timeout": 2
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "agent-discord-presence hook antigravity",
+        "timeout": 2
+      }
+    ]
+  }
+}

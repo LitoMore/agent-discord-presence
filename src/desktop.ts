@@ -4,7 +4,7 @@ import {request, socketPath} from './client.js';
 import {startBackground} from './background.js';
 import {agents, labels, type Agent} from './protocol.js';
 import {loadSettings, saveSettings, resolveSettings, mergeSettings, settingsPath, type Configuration, type SettingsLayer} from './settings.js';
-import {hookConfig} from './adapters/hooks.js';
+import {hookConfig, isHookAgent} from './adapters/hooks.js';
 import type {DesktopRequest, DesktopResponse, DesktopSnapshot, IntegrationInstructions, ServiceStatus, SettingsScope} from './desktop-protocol.js';
 import {integrationPath, planUninstall, uninstallIntegration} from './uninstall.js';
 import {applySetup, hookCommand, managementCommand, planSetup, type SetupOptions} from './setup.js';
@@ -42,11 +42,13 @@ export async function desktopSnapshot(forcePluginRefresh = false): Promise<Deskt
 }
 function adapterInstructions(agent: Agent, chinese: boolean, options: SetupOptions): Omit<IntegrationInstructions, 'prompt'> {
   if (!agents.includes(agent)) throw new Error('Unknown agent');
-  if (agent === 'codex' || agent === 'claude-code') {
+  if (isHookAgent(agent)) {
     if (process.platform === 'win32') throw new Error('On Windows, install the CLI on PATH and use the bundled agent plugin hooks. See USAGE.md for setup.');
     return {agent, path: options.path ?? integrationPath(agent),
       content: JSON.stringify(hookConfig(agent, hookCommand(), selectEvents(agent, options)), null, 2),
-      instructions: agent === 'codex'
+      instructions: agent === 'antigravity'
+        ? chinese ? '合并这些钩子并保留其他配置，然后在 Antigravity 中开始新对话。仅同步活动状态，不生成自动摘要。' : 'Merge these hooks, preserve other settings, then start a new Antigravity conversation. Only activity status is shared. Automatic summaries are unavailable.'
+        : agent === 'codex'
         ? chinese ? '如果使用 ADP 插件自带的 Codex 钩子，请跳过手动注册。否则将这些钩子合并到配置中，保留现有钩子。在 Codex /hooks 中检查并信任它们，然后开始新会话。' : 'Skip manual registration if you use the ADP plugin hooks. Otherwise merge these hooks into your configuration, preserving existing hooks. Review and trust them in Codex /hooks, then start a new session.'
         : chinese ? '将这些钩子合并到配置中，保留现有设置，然后重启 Claude Code。' : 'Merge these hooks into your configuration, preserving existing settings, then restart Claude Code.'};
   }
@@ -91,7 +93,7 @@ export function integrationInstructions(agent: Agent, language: 'en' | 'zh-CN' =
   }
   if (!listAgents().some(a => a.id === agent && a.enabled)) throw new Error('Unknown or disabled agent');
   if (options.scenarios !== undefined) options = {...options, ...scenarioSelection(agent, options.scenarios), scenarios: undefined};
-  const summaryCommand = options.summaryTriggers === undefined ? undefined : `${managementCommand()} config set summaryTriggers ${quote(JSON.stringify(validateSummaryTriggers(options.summaryTriggers)))} --agent ${agent}`;
+  const summaryCommand = agent === 'antigravity' || options.summaryTriggers === undefined ? undefined : `${managementCommand()} config set summaryTriggers ${quote(JSON.stringify(validateSummaryTriggers(options.summaryTriggers)))} --agent ${agent}`;
   const setup = adapterInstructions(agent, chinese, options);
   const root = fileURLToPath(new URL('../', import.meta.url));
   const prompt = (chinese ? [
@@ -115,7 +117,7 @@ export function integrationInstructions(agent: Agent, language: 'en' | 'zh-CN' =
     ...(agent === 'deepseek-harness' ? ['确定我使用的 Harness 配置名称，并将下方命令中的 web 替换为该名称。'] : []),
     '',
     `以下${agent === 'deepseek-harness' ? '安装命令' : '配置'}可作为集成参考：`,
-    '```' + (agent === 'codex' || agent === 'claude-code' ? 'json' : agent === 'deepseek-harness' ? 'sh' : 'ts'),
+    '```' + (isHookAgent(agent) ? 'json' : agent === 'deepseek-harness' ? 'sh' : 'ts'),
     setup.content,
     '```',
     '',
@@ -143,7 +145,7 @@ export function integrationInstructions(agent: Agent, language: 'en' | 'zh-CN' =
     ...(agent === 'deepseek-harness' ? ['Determine which Harness profile I use and replace web in the command below with that profile.'] : []),
     '',
     `Use this ${agent === 'deepseek-harness' ? 'installation command' : 'configuration'} as the integration reference:`,
-    '```' + (agent === 'codex' || agent === 'claude-code' ? 'json' : agent === 'deepseek-harness' ? 'sh' : 'ts'),
+    '```' + (isHookAgent(agent) ? 'json' : agent === 'deepseek-harness' ? 'sh' : 'ts'),
     setup.content,
     '```',
     '',

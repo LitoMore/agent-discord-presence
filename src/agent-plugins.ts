@@ -27,7 +27,7 @@ interface Catalog {version: 1; plugins: Record<string, Installation>}
 export interface AgentPlugin extends AgentDescriptor {root: string; manifest: Manifest}
 const manifestCache = new Map<string, {stamp: string; value: Manifest}>();
 const builtinNames: Record<string, string> = {codex: 'Codex', 'claude-code': 'Claude Code', opencode: 'OpenCode',
-  pi: 'Pi', 'deepseek-harness': 'DeepSeek Harness', chatgpt: 'ChatGPT'};
+  pi: 'Pi', 'deepseek-harness': 'DeepSeek Harness', antigravity: 'Antigravity', chatgpt: 'ChatGPT'};
 export const validAgentID = (id: unknown): id is string => typeof id === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(id) && !['constructor', 'prototype', '__proto__', 'global'].includes(id);
 function pluginConfigPath(): string {
   return resolve(process.env.ADP_CONFIG ?? join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'agent-discord-presence', 'config.json'));

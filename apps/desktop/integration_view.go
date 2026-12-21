@@ -196,7 +196,11 @@ func (a *nativeApp) scenarioChoices(c *ui.Context) {
 				})
 			})
 		}
-		muted(c, a.t("Summary scenarios follow your automatic-summary and model settings. Discord publishes at most once every 5 seconds."))
+		if p.Agent == "antigravity" {
+			muted(c, a.t("Antigravity shares activity status only. Automatic summaries are unavailable."))
+		} else {
+			muted(c, a.t("Summary scenarios follow your automatic-summary and model settings. Discord publishes at most once every 5 seconds."))
+		}
 	})
 }
 func integrationScrollHeight(c *ui.Context) float32 {
@@ -287,7 +291,9 @@ func (a *nativeApp) managedSetupDialog(c *ui.Context) {
 								ui.Text(c, a.t("Add: %s", strings.Join(p.Added, ", "))).FontSize(11)
 								ui.Text(c, a.t("Keep: %s", strings.Join(p.Kept, ", "))).FontSize(11)
 								ui.Text(c, a.t("Remove: %s", strings.Join(p.Removed, ", "))).FontSize(11)
-								ui.Text(c, a.t("Summary updates: %s", strings.Join(p.SummaryTriggers, ", "))).FontSize(11)
+								if p.Agent != "antigravity" {
+									ui.Text(c, a.t("Summary updates: %s", strings.Join(p.SummaryTriggers, ", "))).FontSize(11)
+								}
 							})
 							for _, warning := range p.Warnings {
 								message := a.t(warning)

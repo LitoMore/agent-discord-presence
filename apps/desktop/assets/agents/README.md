@@ -6,6 +6,7 @@ These assets identify supported third-party agents. Their names and logos belong
 | --- | --- |
 | Codex | [`@lobehub/icons-static-png` 1.97.0](https://www.npmjs.com/package/@lobehub/icons-static-png/v/1.97.0), `light/codex-color.png`, matching the presence preset |
 | Claude Code | The same LobeHub package, `light/claudecode-color.png` |
+| Antigravity | The same LobeHub package, `light/antigravity-color.png` |
 | OpenCode | [Official OpenCode brand assets](https://opencode.ai/brand), `opencode-logo-light.svg` and `opencode-logo-dark.svg` |
 | Pi | [Official Pi site](https://pi.dev), `logo-auto.svg` |
 | DeepSeek Harness | The same LobeHub package, `light/deepseek-color.png`, matching the colored presence preset. The [official Harness FishLogo](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-primitives/src/FishLogo.tsx) silhouette is also retained as a reference SVG. |

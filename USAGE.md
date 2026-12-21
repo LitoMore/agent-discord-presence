@@ -67,7 +67,7 @@ Ctrl+C in a foreground service terminal also closes it and clears its activity. 
 
 ## Independent configuration for each agent
 
-One daemon accepts Codex, Claude Code, OpenCode, Pi, DeepSeek Harness and ChatGPT desktop sessions concurrently. Install each client's hook or plugin once. Incoming events select that agent's settings. Discord shows one selected session at a time, using the existing activity priority and pinning rules.
+One daemon accepts Codex, Claude Code, OpenCode, Pi, DeepSeek Harness, Antigravity and ChatGPT desktop sessions concurrently. Install each client's hook or plugin once. Incoming events select that agent's settings. Discord shows one selected session at a time, using the existing activity priority and pinning rules.
 
 Configuration resolves built-in defaults, shared presets, per-agent presets, explicit shared settings, and explicit `agents` overrides, in that precedence order. Existing flat configuration remains valid. Use `--agent` to change just one client:
 
@@ -161,13 +161,13 @@ Use `config unset KEY` (optionally with `--agent`) to remove a manual override a
 
 Existing configuration fields remain explicit overrides. Values written by older versions of `preset apply` also remain explicit because their origin was not recorded; unset any such fields you want the new preset selection to control.
 
-The bundled presets are `default`, `minimal`, `playful`, `codex`, `claude-code`, `opencode`, `pi`, and `deepseek-harness`. Each agent automatically gets its matching preset’s large image and hover label. These image defaults sit below explicit global settings and per-agent overrides; preset prompt/model fields are not applied automatically. Use `adp preset apply deepseek-harness --agent deepseek-harness` to select an agent’s image preset. Icon assets come from [Lobe Icons](https://github.com/lobehub/lobe-icons), pinned to version 1.97.0. To add bundled presets when developing from source, edit `presets.json`; the file is included in the npm package. For persistent personal settings, use `adp config set`. Existing string-valued prompt presets must be converted to objects such as `{"customPrompt": "..."}`. `adp prompt NAME` still previews only the prompt-related fields, without applying the preset. Saved presentation settings update in the running service without a restart; model settings affect new summary jobs.
+The bundled presets are `default`, `minimal`, `playful`, `codex`, `claude-code`, `opencode`, `pi`, `antigravity`, and `deepseek-harness`. Each agent automatically gets its matching preset’s large image and hover label. These image defaults sit below explicit global settings and per-agent overrides; preset prompt/model fields are not applied automatically. Use `adp preset apply deepseek-harness --agent deepseek-harness` to select an agent’s image preset. Icon assets come from [Lobe Icons](https://github.com/lobehub/lobe-icons), pinned to version 1.97.0. To add bundled presets when developing from source, edit `presets.json`; the file is included in the npm package. For persistent personal settings, use `adp config set`. Existing string-valued prompt presets must be converted to objects such as `{"customPrompt": "..."}`. `adp prompt NAME` still previews only the prompt-related fields, without applying the preset. Saved presentation settings update in the running service without a restart; model settings affect new summary jobs.
 
 ## Default presence prompts
 
 The package includes a default activity-writing prompt in [`prompts/presence.md`](prompts/presence.md), editable preferences in [`prompts/default.json`](prompts/default.json), and configuration presets in [`presets.json`](presets.json).
 
-Automatic summaries are enabled by default. After a completed reply, the adapter sends at most 4,000 Unicode characters of assistant text to the local service. A background worker uses this prompt to generate the activity title and subtitle. It never reads transcript files. Codex and Claude Code can also generate summaries during tool calls when the `tool-summary` scenario is enabled. These use only the tool name, without arguments or output, so descriptions can be broader than reply summaries. Rapid calls share one active worker and one latest pending context per session. These prompts generate activity text, not full plugin settings such as images, buttons, or timers.
+Automatic summaries are enabled by default for agents that provide reply text. After a completed reply, the adapter sends at most 4,000 Unicode characters of assistant text to the local service. A background worker uses this prompt to generate the activity title and subtitle. It never reads transcript files. Codex and Claude Code can also generate summaries during tool calls when the `tool-summary` scenario is enabled. These use only the tool name, without arguments or output, so descriptions can be broader than reply summaries. Rapid calls share one active worker and one latest pending context per session. These prompts generate activity text, not full plugin settings such as images, buttons, or timers.
 
 Print the complete system prompt, configuration, and JSON output schema:
 
@@ -346,7 +346,7 @@ Model integrations can import `summaryTarget` and `publishSummary` from `agent-d
 
 ## Connect your agents
 
-Pi starts the shared service when a session opens. The ChatGPT desktop plugin can start it on first publication. Start the service manually for other integrations. Use one installation method per agent to avoid duplicate hooks. The `config codex|claude-code|opencode|pi` commands only print adapter configuration; `config set` saves this plugin’s summary settings. Generated configuration uses absolute paths to the installed package. On macOS/Linux, hooks resolve Node.js at execution time: `ADP_NODE` overrides everything, followed by `node` on the agent's PATH, then the executable saved during setup. Setup preserves a matching PATH symlink instead of Node's resolved version directory, so installer upgrades do not invalidate that stable entry. This works with official installers and package/version managers without requiring a particular one. The agent must have Node.js 22+ on PATH after a version switch; GUI applications may need restarting to inherit the updated environment. If the package moves, or a saved fallback disappears while the agent has no Node on PATH, rerun setup. Reapplying setup refreshes existing recognized Presence hook commands, preserves their other options and unrelated hooks, and backs up changes.
+Pi starts the shared service when a session opens. The ChatGPT desktop plugin can start it on first publication. Start the service manually for other integrations. Use one installation method per agent to avoid duplicate hooks. The `config codex|claude-code|antigravity|opencode|pi` commands only print adapter configuration; `config set` saves this plugin’s summary settings. Generated configuration uses absolute paths to the installed package. On macOS/Linux, hooks resolve Node.js at execution time: `ADP_NODE` overrides everything, followed by `node` on the agent's PATH, then the executable saved during setup. Setup preserves a matching PATH symlink instead of Node's resolved version directory, so installer upgrades do not invalidate that stable entry. This works with official installers and package/version managers without requiring a particular one. The agent must have Node.js 22+ on PATH after a version switch; GUI applications may need restarting to inherit the updated environment. If the package moves, or a saved fallback disappears while the agent has no Node on PATH, rerun setup. Reapplying setup refreshes existing recognized Presence hook commands, preserves their other options and unrelated hooks, and backs up changes.
 
 For an interactive setup or selective event registration, see [Choose integration events](#choose-integration-events). `adp setup` can apply selected hooks or entry files directly, preserving other integrations and creating a backup before modifying an existing file.
 
@@ -426,6 +426,23 @@ Older versions can reject the entire plugin when they encounter `Interrupt`. For
 ```sh
 adp config claude-code --events SessionStart,UserPromptSubmit,PreToolUse,PostToolUse,PostToolUseFailure,PermissionRequest,Notification,Stop,StopFailure,SessionEnd
 ```
+
+### Antigravity
+
+The built-in adapter uses [Antigravity’s native hooks](https://antigravity.google/docs/hooks/) for the App, CLI and IDE. Start the shared service, then preview and apply the setup on macOS or Linux.
+
+```sh
+adp setup antigravity --profile recommended --dry-run
+adp setup antigravity --profile recommended
+```
+
+Setup adds an `agent-discord-presence` definition to `~/.gemini/config/hooks.json`. For a single trusted workspace, add `--path .agents/hooks.json` to both commands and to uninstall. Choose one location to avoid duplicate updates. To configure manually, merge the output of `adp config antigravity` into the same file. On Windows, install the CLI on PATH and merge [the bundled hook definition](plugins/antigravity/hooks.json) manually.
+
+Start a new conversation. In the Antigravity CLI (`agy`), check `/hooks` to confirm the definition is active. Send a prompt and run `adp status` in another terminal. Look for `antigravity:<conversationId>` and the model name when available.
+
+- `SessionStart` initializes an idle session. `PreInvocation` marks it working before each model call. The recommended profile also refreshes activity on `PreToolUse` and `PostToolUse`. Use `--profile lightweight` to omit tool hooks.
+- `Stop` reports errors or returns to idle after completion or cancellation. Background work keeps the session working while `fullyIdle` is false. Sessions expire after 30 minutes of silence by default. When `rootConversationId` is available, the adapter ignores subagent events.
+- The adapter shares status without collecting reply text, reading transcripts or forwarding prompts, tool arguments or results. Automatic summaries and permission-waiting status are unavailable. You can still [set a title manually](#summary-title-layout).
 
 ### OpenCode
 
@@ -529,6 +546,7 @@ Setup reads the actual target file and lists events to add, keep, and remove. An
 
 | Agent | Selection behavior |
 | --- | --- |
+| Antigravity | Track work status and optionally refresh activity during tool calls. The Stop hook covers completion, cancellation and errors. |
 | Codex / Claude Code | Register individual hooks. All are optional; previews explain degraded status, summary, and cleanup behavior. |
 | OpenCode | Select event processing within its unified plugin entry. Session status and cleanup callbacks remain required. |
 | Pi | Select optional `pi.on()` subscriptions. `agent_settled` and the core session lifecycle remain required. |
@@ -562,6 +580,7 @@ Remove Presence hooks, plugins, or extensions with the CLI:
 adp uninstall codex --dry-run
 adp uninstall codex
 adp uninstall claude-code
+adp uninstall antigravity
 adp uninstall opencode
 adp uninstall pi
 ```
@@ -665,7 +684,7 @@ src/
   daemon.ts         Shared service
   discord.ts        Discord IPC framing and connection state
   cli.ts            Foreground service, status, config and hooks
-  adapters/         Codex/Claude hooks, OpenCode/Harness plugins, Pi extension
+  adapters/         Codex/Claude/Antigravity hooks, OpenCode/Harness plugins, Pi extension
 plugins/            Distributable Codex and Claude Code plugin wrappers
 ```
 
@@ -674,6 +693,7 @@ Future adapters should emit protocol-v1 state events through `emit` or `Reporter
 Official API references reviewed on 2026-09-15:
 
 - [Codex hooks](https://learn.chatgpt.com/docs/hooks)
+- [Antigravity hooks](https://antigravity.google/docs/hooks/)
 - [Claude Code hooks](https://code.claude.com/docs/en/hooks) and [plugins](https://code.claude.com/docs/en/plugins-reference)
 - [OpenCode plugins](https://opencode.ai/docs/plugins/)
 - [Pi extensions](https://pi.dev/docs/latest/extensions)

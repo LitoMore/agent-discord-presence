@@ -38,5 +38,6 @@ var brandArt = map[string]agentArtwork{
 	"claude-code":      {mustBitmap("agents/claude-code.png"), mustBitmap("agents/claude-code.png")},
 	"opencode":         {mustVector("agents/opencode-light.svg"), mustVector("agents/opencode-dark.svg")},
 	"pi":               {mustVector("agents/pi.svg"), mustVector("agents/pi.svg")},
+	"antigravity":      {mustBitmap("agents/antigravity-color.png"), mustBitmap("agents/antigravity-color.png")},
 	"deepseek-harness": {mustBitmap("agents/deepseek-color.png"), mustBitmap("agents/deepseek-color.png")},
 }

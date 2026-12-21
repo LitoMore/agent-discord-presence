@@ -29,7 +29,7 @@ async function fixture(t) {
 async function until(fn) { for (let i = 0; i < 200; i++) { if (fn()) return; await delay(10); } assert.fail('Timed out'); }
 
 test('agent catalogs validate profiles, required callbacks, pairs, unsupported APIs, and degraded hook configurations', () => {
-  for (const agent of ['codex', 'claude-code', 'opencode', 'pi', 'deepseek-harness']) {
+  for (const agent of ['codex', 'claude-code', 'opencode', 'pi', 'deepseek-harness', 'antigravity']) {
     const full = selectEvents(agent);
     const light = selectEvents(agent, {profile: 'lightweight'});
     assert.ok(light.length < full.length);

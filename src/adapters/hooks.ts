@@ -4,7 +4,32 @@ import {boundedResponse} from '../completion.js';
 import {hookEvents, validateEvents} from '../integration-events.js';
 export {hookEvents} from '../integration-events.js';
 export type HookAgent = keyof typeof hookEvents;
+export function isHookAgent(agent: string): agent is HookAgent {
+  return Object.hasOwn(hookEvents, agent);
+}
+
+function antigravityEvent(payload: Record<string, unknown>, updatedAt: number): PresenceEvent | undefined {
+  const {conversationId: sessionId, rootConversationId, hookEventName, modelName} = payload;
+  if (typeof sessionId !== 'string' || !sessionId || sessionId.length > 256) return;
+  // A subagent's Stop must not mark the parent idle or leave a second card.
+  if (rootConversationId && rootConversationId !== sessionId) return;
+  let state: State;
+  switch (hookEventName) {
+    case 'SessionStart': state = 'idle'; break;
+    case 'PreInvocation':
+    case 'PreToolUse':
+    case 'PostToolUse': state = 'working'; break;
+    case 'Stop':
+      state = payload.terminationReason === 'ERROR' ? 'error' : payload.fullyIdle === false ? 'working' : 'idle';
+      break;
+    default: return;
+  }
+  return {version: 1, agent: 'antigravity', sessionId, state, updatedAt,
+    ...(typeof modelName === 'string' && modelName && modelName.length <= 256 ? {model: modelName} : {})};
+}
+
 export function hookEvent(agent: HookAgent, payload: Record<string, unknown>, now = Date.now()): PresenceEvent | undefined {
+  if (agent === 'antigravity') return antigravityEvent(payload, now);
   if (typeof payload.session_id !== 'string' || !payload.session_id) return;
   const name = payload.hook_event_name;
   let state: State | undefined;
@@ -41,9 +66,18 @@ export async function runHook(agent: HookAgent): Promise<void> {
   } catch { /* Hooks are advisory and must emit no model context. */ }
   finally { clearTimeout(timer); process.stdin.destroy(); }
 }
-export function hookConfig(agent: HookAgent, command = 'agent-discord-presence', events: readonly string[] = hookEvents[agent]): {hooks: Record<string, {hooks: {type: string; command: string; timeout: number; statusMessage?: string}[]}[]>} {
-  return {hooks: Object.fromEntries(validateEvents(agent, [...events]).map(name => [name, [{hooks: [{
-    type: 'command', command: `${command} hook ${agent}`, timeout: 2,
-    ...(agent === 'codex' ? {statusMessage: 'Agent Discord Presence'} : {}),
-  }]}]]))};
+export function hookConfigKey(agent: Agent): string {
+  return agent === 'antigravity' ? 'agent-discord-presence' : 'hooks';
+}
+export function groupedHook(agent: Agent, event: string): boolean {
+  return agent !== 'antigravity' || event === 'PreToolUse' || event === 'PostToolUse';
+}
+export function hookConfig(agent: HookAgent, command = 'agent-discord-presence', events: readonly string[] = hookEvents[agent]) {
+  const handlers = Object.fromEntries(validateEvents(agent, [...events]).map(name => {
+    const hook = {type: 'command', command: `${command} hook ${agent}`, timeout: 2,
+      ...(agent === 'codex' ? {statusMessage: 'Agent Discord Presence'} : {})};
+    const group = {hooks: [hook], ...(agent === 'antigravity' ? {matcher: '*'} : {})};
+    return [name, groupedHook(agent, name) ? [group] : [hook]];
+  }));
+  return {[hookConfigKey(agent)]: handlers};
 }

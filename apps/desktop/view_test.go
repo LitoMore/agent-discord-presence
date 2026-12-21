@@ -33,6 +33,21 @@ func fixtureApp() *nativeApp {
 	return a
 }
 
+func TestAntigravitySettings(t *testing.T) {
+	a := fixtureApp()
+	a.scope = "Antigravity"
+	a.page = "Summaries"
+	tt := ui.NewTester(a.view, 1120, 820)
+	if !tt.HasText(a.t("Antigravity shares activity status only. Automatic summaries are unavailable.")) || tt.HasText("Save changes") {
+		t.Fatal("Antigravity should explain why automatic summaries are unavailable")
+	}
+	a.page = "Appearance"
+	tt.Frame()
+	if !tt.HasText("Activity name") || !tt.HasText("Save changes") {
+		t.Fatal("Antigravity appearance settings are missing")
+	}
+}
+
 func TestNativeNavigationPinAndScopedForms(t *testing.T) {
 	a := fixtureApp()
 	var requests []map[string]any

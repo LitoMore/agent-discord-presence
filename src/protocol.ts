@@ -1,6 +1,6 @@
 import {agentEnabled, agentName} from './agent-plugins.js';
 // Agents with configurable lifecycle events. ChatGPT publishes explicitly through its desktop skill.
-export const agents: readonly string[] = ['codex', 'claude-code', 'opencode', 'pi', 'deepseek-harness'];
+export const agents: readonly string[] = ['codex', 'claude-code', 'opencode', 'pi', 'deepseek-harness', 'antigravity'];
 export type Agent = string;
 export type State = 'idle' | 'working' | 'waiting' | 'error' | 'closed';
 export interface PresenceEvent {
@@ -24,7 +24,7 @@ export interface PresenceEvent {
 }
 export const labels: Record<Agent, string> = new Proxy({
   codex: 'Codex', 'claude-code': 'Claude Code', opencode: 'OpenCode',
-  pi: 'Pi', 'deepseek-harness': 'DeepSeek Harness',
+  pi: 'Pi', 'deepseek-harness': 'DeepSeek Harness', antigravity: 'Antigravity',
 } as Record<string, string>, {get: (_target, id) => typeof id === 'string' ? agentName(id) : undefined});
 export function parseEvent(value: unknown, now = Date.now()): PresenceEvent {
   if (!value || typeof value !== 'object') throw new Error('Expected event object');

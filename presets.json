@@ -40,6 +40,14 @@
       }
     }
   },
+  "antigravity": {
+    "presence": {
+      "assets": {
+        "large_image": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@1.97.0/dark/antigravity-color.png",
+        "large_text": "Antigravity"
+      }
+    }
+  },
   "deepseek-harness": {
     "presence": {
       "assets": {

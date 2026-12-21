@@ -583,6 +583,10 @@ func (a *nativeApp) settingsView(c *ui.Context) {
 		title = "Automatic summaries"
 	}
 	heading(c, a.t(title), a.t(tag))
+	if a.page == "Summaries" && e.Scope == "antigravity" {
+		muted(c, a.t("Antigravity shares activity status only. Automatic summaries are unavailable."))
+		return
+	}
 	ui.Column(c.Key(a.page + e.Scope)).Gap(0).Disabled(a.busy || a.data.ConfigurationError != nil).Children(func() {
 		if a.page == "Appearance" {
 			a.appearanceForm(c, e)
@@ -595,6 +599,9 @@ func (a *nativeApp) settingsView(c *ui.Context) {
 	})
 }
 func (a *nativeApp) editorActions(c *ui.Context, e *editor, padding float32) {
+	if a.page == "Summaries" && e.Scope == "antigravity" {
+		return
+	}
 	ui.Row(c).Gap(10).Shrink(0).Padding(padding, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(c.Theme().Border).Children(func() {
 		label := "Restore defaults"
 		if e.Scope != "global" {

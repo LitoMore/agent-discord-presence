@@ -18,8 +18,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-var agentIDs = []string{"codex", "claude-code", "opencode", "pi", "deepseek-harness"}
-var agentLabels = map[string]string{"codex": "Codex", "claude-code": "Claude Code", "opencode": "OpenCode", "pi": "Pi", "deepseek-harness": "DeepSeek Harness"}
+var agentIDs = []string{"codex", "claude-code", "opencode", "pi", "deepseek-harness", "antigravity"}
+var agentLabels = map[string]string{"codex": "Codex", "claude-code": "Claude Code", "opencode": "OpenCode", "pi": "Pi", "deepseek-harness": "DeepSeek Harness", "antigravity": "Antigravity"}
 var phaseLabels = map[string]string{"working": "Working", "waiting": "Waiting for input", "idle": "Ready for a prompt", "error": "Needs attention", "closed": "Closed"}
 var stateLabels = map[string]string{"working": "Working", "waiting": "Waiting for input", "idle": "Idle", "error": "Needs attention", "closed": "Closed"}
 

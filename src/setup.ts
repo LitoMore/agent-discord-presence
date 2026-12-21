@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {socketPath} from './client.js';
 import {settingsPath, loadSettings, resolveSettings, saveSetting} from './settings.js';
-import {hookConfig} from './adapters/hooks.js';
+import {hookConfig, hookConfigKey, isHookAgent} from './adapters/hooks.js';
 import {catalogFor, selectEvents, selectionWarnings, validateEvents, scenariosFor, scenarioSelection, validateSummaryTriggers,
   type EventSelection, type IntegrationEvent, type IntegrationScenario, type SummaryTrigger} from './integration-events.js';
 import {entryContent, policyPath, policyManaged, policyContent, quote} from './integration-config.js';
@@ -38,11 +38,12 @@ async function inspect(agent: Agent, options: SetupOptions) {
   const effective = resolveSettings(configuration, agent);
   const scenario = options.scenarios === undefined ? undefined : scenarioSelection(agent, options.scenarios);
   const summaryTriggers = validateSummaryTriggers(scenario?.summaryTriggers ?? options.summaryTriggers ?? effective.summaryTriggers);
+  if (agent === 'antigravity' && summaryTriggers.length) throw new Error('Antigravity does not support automatic summaries.');
   const settingsChanged = JSON.stringify(summaryTriggers) !== JSON.stringify(effective.summaryTriggers);
   if (options.path !== undefined && (typeof options.path !== 'string' || !options.path.trim() || options.path.includes('\0'))) throw new Error('Invalid integration path');
   const path = resolve(options.path ?? (policyManaged(agent) ? policyPath(agent) : integrationPath(agent)));
   if (policyManaged(agent) && options.path !== undefined && path !== policyPath(agent)) throw new Error('Agent options use the Presence policy file; choose the installation profile in the Agent.');
-  const kind = agent === 'codex' || agent === 'claude-code' ? 'hooks' : policyManaged(agent) ? 'policy' : 'entry';
+  const kind = isHookAgent(agent) ? 'hooks' : policyManaged(agent) ? 'policy' : 'entry';
   if (kind === 'hooks' && process.platform === 'win32') throw new Error('On Windows, use the bundled PATH-based hooks and configure events manually.');
   let before: string | undefined, after: string | undefined, mode = 0o600, manual = false;
   let installed: string[] = [];
@@ -70,12 +71,13 @@ async function inspect(agent: Agent, options: SetupOptions) {
   const removed = installed.filter(id => !selected.includes(id));
   const kept = selected.filter(id => installed.includes(id));
   if (!manual) {
-    if (kind === 'hooks') {
+    if (isHookAgent(agent)) {
       const command = hookCommand();
-      const config = JSON.parse((await removeHooks(before ?? '{}', agent, removed, `${command} hook ${agent}`)).after) as ReturnType<typeof hookConfig>;
-      config.hooks ??= {};
-      const generated = hookConfig(agent as 'codex' | 'claude-code', command, added);
-      for (const [id, groups] of Object.entries(generated.hooks)) config.hooks[id] = [...(config.hooks[id] ?? []), ...groups];
+      const config: Record<string, Record<string, unknown[]>> = JSON.parse((await removeHooks(before ?? '{}', agent, removed, `${command} hook ${agent}`)).after);
+      const key = hookConfigKey(agent);
+      const target = config[key] ??= {};
+      const generated = hookConfig(agent, command, added);
+      for (const [id, groups] of Object.entries(generated[key])) target[id] = [...(target[id] ?? []), ...groups];
       after = JSON.stringify(config, null, before?.match(/\n([\t ]+)"/)?.[1] ?? 2) + '\n';
     } else if (kind === 'entry') after = entryContent(agent as 'pi' | 'opencode', selected) + '\n';
     else after = policyContent(selected, before);

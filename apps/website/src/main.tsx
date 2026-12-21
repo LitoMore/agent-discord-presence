@@ -8,6 +8,7 @@ import claude from '../../desktop/assets/agents/claude-code.png';
 import opencode from '../../desktop/assets/agents/opencode-dark.svg';
 import opencodeLight from '../../desktop/assets/agents/opencode-light.svg';
 import pi from '../../desktop/assets/agents/pi.svg';
+import antigravity from '../../desktop/assets/agents/antigravity-color.png';
 import deepseek from '../../desktop/assets/agents/deepseek-color.png';
 
 const agents = [
@@ -16,6 +17,7 @@ const agents = [
   {name: 'OpenCode', icon: opencode, tile: opencodeLight, title: 'Tuning a search index', subtitle: 'Testing query performance'},
   {name: 'Pi', icon: pi, title: 'Writing a CLI', subtitle: 'Adding shell completions'},
   {name: 'DeepSeek Harness', icon: deepseek, title: 'Training a classifier', subtitle: 'Checking validation scores'},
+  {name: 'Antigravity', icon: antigravity, title: 'Coding with Antigravity', subtitle: 'Antigravity session'},
   {name: 'ChatGPT', icon: logo, title: 'Planning a trip', subtitle: 'A weekend in Kyoto'},
 ];
 

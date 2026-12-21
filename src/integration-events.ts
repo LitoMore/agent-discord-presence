@@ -8,6 +8,7 @@ export interface IntegrationEvent {
 const event = (id: string, capability: Capability, description: string, required = false, requires: string[] = [], source?: string): IntegrationEvent =>
   ({id, capability, description, required, requires, ...(source ? {source} : {})});
 export const hookEvents = {
+  antigravity: ['SessionStart', 'PreInvocation', 'PreToolUse', 'PostToolUse', 'Stop'],
   codex: ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Stop', 'Interrupt', 'SessionEnd'],
   'claude-code': ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'Interrupt', 'SessionEnd'],
 } as const;
@@ -22,6 +23,11 @@ const hookDescriptions: Record<string, [Capability, string]> = {
 };
 const hooks = (agent: keyof typeof hookEvents) => hookEvents[agent].map(id => event(id, ...hookDescriptions[id]));
 export const eventCatalog: Record<Agent, IntegrationEvent[]> = {
+  antigravity: hookEvents.antigravity.map(id => {
+    if (id === 'PreInvocation') return event(id, 'presence', 'Show working before each model invocation.');
+    if (id === 'Stop') return event(id, 'presence', 'Show idle or error when work ends. Keep working while background tasks run.');
+    return event(id, ...hookDescriptions[id]);
+  }),
   codex: hooks('codex'), 'claude-code': hooks('claude-code'),
   opencode: [
     event('session.created', 'presence', 'Initialize session activity.'),
@@ -66,6 +72,10 @@ export interface IntegrationScenario {
 export function scenariosFor(agent: Agent): IntegrationScenario[] {
   const catalog = catalogFor(agent);
   const byCapability = (...capabilities: Capability[]) => catalog.filter(e => capabilities.includes(e.capability)).map(e => e.id);
+  if (agent === 'antigravity') return [
+    {id: 'work-status', label: 'Track work status', description: 'Track model calls, completion, cancellation and errors.', events: byCapability('presence')},
+    {id: 'tools', label: 'Track tool activity', description: 'Refresh working status before and after tool calls.', events: byCapability('tools')},
+  ];
   const replyEvents: Record<Agent, string[]> = {
     codex: ['Stop'], 'claude-code': ['Stop'],
     opencode: ['session.status', 'session.idle', 'message.updated', 'message.part.updated'],
@@ -121,7 +131,10 @@ export function selectionWarnings(agent: Agent, selected: string[]): string[] {
   const warnings: string[] = [];
   if (!selected.length) return warnings;
   const has = (id: string) => selected.includes(id);
-  if (agent === 'codex' || agent === 'claude-code') {
+  if (agent === 'antigravity') {
+    if (!has('PreInvocation')) warnings.push('Without PreInvocation, prompts may not switch activity to working.');
+    if (!has('Stop')) warnings.push('Without Stop, activity may stay working until it expires.');
+  } else if (agent === 'codex' || agent === 'claude-code') {
     if (agent === 'claude-code' && has('Interrupt')) warnings.push('Interrupt requires Claude Code 2.1.335 or later. On older versions, deselect Interrupt.');
     if (!has('SessionEnd')) warnings.push('Without SessionEnd, activity may remain until the session expires.');
     if (!has('UserPromptSubmit')) warnings.push('Without UserPromptSubmit, new prompts may not switch activity to working.');

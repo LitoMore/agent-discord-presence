@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Agent Discord Presence · Updated December 13, 2026**
+**Agent Discord Presence · Updated December 21, 2026**
 
 Agent Discord Presence (ADP) is an independent open-source project maintained by LitoMore. This policy covers the ChatGPT desktop plugin, the local ADP service, the optional agent integrations and the project website.
 
@@ -25,6 +25,8 @@ The ChatGPT status command returns the ChatGPT activity text, expiry time, conne
 ## Other agents and model providers
 
 For both bundled hooks and separately configured agent integrations, automatic summaries may send up to 4,000 characters of a completed assistant reply, agent information and your summary instructions to the agent’s model or a service you configure. Optional tool summaries use tool names without arguments or output. A configured API key may be read from your environment to authenticate a model request.
+
+Antigravity hooks pass the conversation ID, model name when available, activity state and timestamp to the local service. The adapter ignores prompts, tool arguments and results, and never opens transcript files or requests automatic summaries.
 
 The full app can contact GitHub or npm for plugin installation or updates. Installed third-party extensions can run their own code and have separate data practices. Review them before enabling them.
 

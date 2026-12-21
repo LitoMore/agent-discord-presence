@@ -80,8 +80,8 @@ test('desktop uses the real daemon for lifecycle, pinning, and scoped settings w
 });
 
 test('desktop returns installation-specific adapter instructions without changing agent files',async t=>{
-  for(const agent of ['codex','claude-code','opencode','pi','deepseek-harness']){
-    if(process.platform==='win32'&&['codex','claude-code'].includes(agent)){assert.throws(()=>integrationInstructions(agent),/On Windows/);continue;}
+  for(const agent of ['codex','claude-code','antigravity','opencode','pi','deepseek-harness']){
+    if(process.platform==='win32'&&['codex','claude-code','antigravity'].includes(agent)){assert.throws(()=>integrationInstructions(agent),/On Windows/);continue;}
     const result=integrationInstructions(agent);
     assert.equal(result.agent,agent);assert.ok(result.content.length);
     assert.ok(result.prompt.includes(result.content));
@@ -97,8 +97,8 @@ test('desktop returns installation-specific adapter instructions without changin
 });
 
 test('desktop localizes setup prompts for every agent without changing integration code or paths',async t=>{
-  for(const agent of ['codex','claude-code','opencode','pi','deepseek-harness']){
-    if(process.platform==='win32'&&['codex','claude-code'].includes(agent))continue;
+  for(const agent of ['codex','claude-code','antigravity','opencode','pi','deepseek-harness']){
+    if(process.platform==='win32'&&['codex','claude-code','antigravity'].includes(agent))continue;
     const english=integrationInstructions(agent);
     assert.deepEqual(integrationInstructions(agent,'en'),english);
     const response=await handleDesktopRequest({action:'integration',agent,language:'zh-CN'});
