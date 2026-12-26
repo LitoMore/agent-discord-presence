@@ -69,6 +69,21 @@ and the discovered Node executable. Hook-file generation keeps its existing
 POSIX-only restriction. Node bridge and summary processes run without visible
 console windows.
 
+## Release downloads
+
+Publishing a [GitHub release](https://github.com/LitoMore/agent-discord-presence/releases) or prerelease runs the [desktop release workflow](../../.github/workflows/release.yml) on the tagged commit. Version tags such as `v1.2.3` and `v1.2.3-beta.1` set the app and bundled service versions for that build. Other tags keep the versions in the source files.
+
+Once the tests and all five builds pass, the workflow attaches the following files to that release.
+
+- macOS on Apple silicon and Intel — `.dmg`
+- Windows x64 — `-setup-*.exe` installer
+- Linux x64 and ARM64 — `.deb`, `.rpm` and `.tar.gz`
+- `SHA256SUMS` for all nine downloads
+
+The packages require Node.js 22+. macOS builds use ad hoc signing without notarization, and Windows installers are unsigned. Both systems may warn or block the app on first launch.
+
+Rerunning the workflow replaces release assets with matching filenames. Other attachments stay in place.
+
 ## Structure
 
 ```text

@@ -1,0 +1,97 @@
+name: Desktop release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  build:
+    name: Build ${{ matrix.os }}/${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: darwin, arch: arm64, runner: macos-latest}
+          - {os: darwin, arch: amd64, runner: macos-latest}
+          - {os: windows, arch: amd64, runner: windows-latest}
+          - {os: linux, arch: amd64, runner: ubuntu-latest}
+          - {os: linux, arch: arm64, runner: ubuntu-latest}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache-dependency-path: apps/desktop/go.sum
+
+      - run: npm ci
+      - name: Set the desktop and bundled service versions from the tag
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync, writeFileSync} from 'node:fs';
+          const version = process.env.GITHUB_REF_NAME.replace(/^v/, '');
+          // For non-version tags such as "nightly", keep the checked-in versions.
+          if (!/^\d+\.\d+\.\d+([-+][\w.+-]+)?$/.test(version)) process.exit(0);
+          for (const path of ['apps/desktop/mygo.json', 'package.json']) {
+            const pkg = JSON.parse(readFileSync(path, 'utf8'));
+            writeFileSync(path, JSON.stringify({...pkg, version}, null, 2));
+          }
+          NODE
+      - run: npm run desktop:build -- -platform ${{ matrix.os }}/${{ matrix.arch }}
+      - name: Collect distributable packages
+        shell: bash
+        working-directory: apps/desktop/build/${{ matrix.os }}-${{ matrix.arch }}
+        run: |
+          shopt -s failglob
+          mkdir packages
+          case "${{ matrix.os }}" in
+            darwin)  cp *.dmg packages/ ;;
+            windows) cp *-setup-*.exe packages/ ;;
+            linux)   cp *.deb *.rpm *.tar.gz packages/ ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.os }}-${{ matrix.arch }}
+          path: apps/desktop/build/${{ matrix.os }}-${{ matrix.arch }}/packages/
+          if-no-files-found: error
+          compression-level: 0
+
+  upload:
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: packages
+      - name: Upload packages and checksums to the published release
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          packages=(*)
+          if [[ ${#packages[@]} -ne 9 ]]; then
+            echo "::error::Expected 2 DMGs, 1 Windows installer and 6 Linux packages."
+            exit 1
+          fi
+          sha256sum -- "${packages[@]}" > SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" "${packages[@]}" SHA256SUMS --clobber
