@@ -96,7 +96,7 @@ func TestTrayShapeIsIndependent(t *testing.T) {
 	for _, tc := range []struct {
 		skin string
 		x, y int
-	}{{laserSkin, 176, 42}, {canopySkin, 98, 440}, {signalSkin, 173, 120}, {orbitSkin, 128, 12}} {
+	}{{laserSkin, 176, 42}, {canopySkin, 98, 440}, {signalSkin, 173, 120}, {orbitSkin, 128, 12}, {litoSkin, 146, 14}} {
 		a.prefs.Skin = tc.skin
 		a.applySkin()
 		w, h := a.traySize()

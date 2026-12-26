@@ -22,6 +22,7 @@ var panelPalettes = map[string]panelPalette{
 	canopySkin: {"#19391f", "#2a5032", "#fff7da", "#dfd9af", "#668051", "#ffd079", true, 8},
 	orbitSkin:  {"#17082c", "#301449", "#faf3ff", "#d4bde8", "#674588", "#d1ff57", true, 12},
 	signalSkin: {"#fffdf8", "#f1eee7", "#292626", "#605953", "#d6cec1", "#b13c08", false, 5},
+	litoSkin:   {"#fff8ff", "#f3e7ff", "#301444", "#674576", "#d3b7eb", "#792dbf", false, 4},
 }
 
 func (a *nativeApp) skinTheme(c *ui.Context, t *ui.Theme) *ui.Theme {
@@ -47,9 +48,12 @@ func (a *nativeApp) skinTheme(c *ui.Context, t *ui.Theme) *ui.Theme {
 			p = panelPalette{"#f4e9ff", "#fff9ff", "#2b1048", "#5e4077", "#bd99d8", "#7623ae", false, p.radius}
 		}
 	} else if a.prefs.Theme == "Dark" && !p.dark {
-		if name == pagerSkin {
+		switch name {
+		case pagerSkin:
 			p = panelPalette{"#102a21", "#1c402d", "#d2f8ab", "#afd196", "#527655", "#b4ed83", true, p.radius}
-		} else {
+		case litoSkin:
+			p = panelPalette{"#29133c", "#432459", "#fff8ff", "#dfbff4", "#8553a3", "#a0f6e5", true, p.radius}
+		default:
 			p = panelPalette{"#232123", "#302e30", "#fff8ee", "#d7c9bc", "#66605b", "#ff9d5f", true, p.radius}
 		}
 	}
@@ -96,6 +100,8 @@ func panelArt(name string) func() *cutout {
 }
 
 var panelFrames = map[string]panelFrame{
+	litoSkin: {panelArt("litomore"), ui.Rect{X: 68, Y: 164, W: 1388, H: 692}, centers{{74, 88}, {142, 88}, {210, 88}}, 44,
+		[len(panelPages)][2]float32{{186, 935}, {474, 935}, {762, 935}, {1050, 935}, {1338, 935}}, 264, 74},
 	pagerSkin: {panelArt("pager"), ui.Rect{X: 80, Y: 152, W: 1322, H: 636}, centers{{166, 88}, {223, 88}, {281, 88}}, 43,
 		[len(panelPages)][2]float32{{198, 882}, {477, 882}, {750, 882}, {1021, 882}, {1296, 882}}, 249, 90},
 	laserSkin: {panelArt("laser"), ui.Rect{X: 384, Y: 237, W: 1050, H: 675}, centers{{515, 160}, {565, 160}, {614, 160}}, 40,
@@ -143,6 +149,8 @@ func (a *nativeApp) pageKey(c *ui.Context, b ui.Element, i int, width float32) {
 		ink = ui.Hex("#fff0c8")
 	case orbitSkin:
 		ink = ui.Hex("#fff0ff")
+	case litoSkin:
+		ink = ui.Hex("#301444")
 	default:
 		ink = c.Theme().Text
 	}

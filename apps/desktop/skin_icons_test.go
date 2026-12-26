@@ -115,6 +115,10 @@ func TestIndependentIconPreferences(t *testing.T) {
 	if a.prefs.AppIcon != classicSkin || a.prefs.MenuBarIcon != "" {
 		t.Fatal(a.prefs)
 	}
+	pick(appIcon, litoSkin)
+	check(litoSkin, classicSkin, [2]int{5, 4})
+	pick(menuIcon, litoSkin)
+	check(litoSkin, litoSkin, [2]int{5, 5})
 }
 
 func TestPackIconsAndFallback(t *testing.T) {

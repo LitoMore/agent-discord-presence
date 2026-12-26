@@ -32,9 +32,12 @@ func trayArt(name string) func() *cutout {
 	return sync.OnceValue(func() *cutout { return mustCutout("skins/" + name + "-tray.webp") })
 }
 
-// Measured in pixels on the 1024 × 1536 shells. The same transform
+// Measured in source pixels on each shell. The same transform
 // positions the live screens, key legends, and corresponding hit targets.
 var trayFrames = map[string]trayFrame{
+	litoSkin: {art: trayArt("litomore"), display: ui.Rect{X: 68, Y: 204, W: 568, H: 652},
+		keys: [2]ui.Rect{{X: 44, Y: 920, W: 310, H: 92}, {X: 376, Y: 920, W: 284, H: 92}},
+		ink:  [2]string{"#301444", "#301444"}},
 	pagerSkin: {
 		art: trayArt("pager"), display: ui.Rect{X: 104, Y: 213, W: 786, H: 951},
 		keys: [2]ui.Rect{{X: 72, Y: 1244, W: 412, H: 139}, {X: 510, Y: 1244, W: 410, H: 139}},

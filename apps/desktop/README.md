@@ -4,9 +4,11 @@ The desktop app uses MyGo 0.9.0's native Go UI toolkit. Both the main window and
 
 ## Window skins
 
-Pocket pager is the default when no skin has been selected. Existing selections, including Classic, are preserved. Each of the five built-in designs has a compact Overview and a matching expanded panel for Agents, Appearance, Summaries and Preferences. Click **Skins** or press **Cmd+K** on macOS (**Ctrl+K** on other desktops) to open the picker from any skinned page. The gold leaf on Canopy FM and the planet on Orbital radio also open it.
+Pocket pager is the default when no skin has been selected. Existing selections, including Classic, are preserved. Each of the six built-in designs has a compact Overview and a matching expanded panel for Agents, Appearance, Summaries and Preferences. Click **Skins** or press **Cmd+K** on macOS (**Ctrl+K** on other desktops) to open the picker from any skinned page. The gold leaf on Canopy FM and the planet on Orbital radio also open it.
 
 Choose a page in the picker to expand the device. Switch pages with the five keys on its shell. **Overview** returns to the compact size and position. Resizing the editor leaves the compact device size alone. On macOS, drag the visible shell to move it and click through cutouts to the desktop.
+
+**LitoMore Live** pairs the [pixel streamer](https://github.com/litomore-live/assets/tree/main/characters/pixel-streamer) with a cat-ear sharing button. **LIVE** and **OFF** track the local service. The display below the character shows the Discord connection and current activity. The matching Dock and menu bar icons are available separately in **Preferences → Appearance**.
 
 Each built-in skin has a matching menu bar device. Click a session to pin it and **Resume auto** to follow activity again. The two hardware keys open the main window and start or stop the service. On macOS, the spaces around the device and between its parts pass clicks through. Classic keeps the standard quick panel. Dialogs use the selected palette. **Skin default** follows the artwork. Select **Light** or **Dark** to override the panel lighting. The Discord preview has its own light and dark controls. See [the skin API and examples](SKINS.md) to build a custom layout with JSON and optional PNG or WebP artwork.
 

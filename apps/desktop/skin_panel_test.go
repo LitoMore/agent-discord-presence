@@ -99,7 +99,7 @@ func TestSkinPanelSwitchKeepsDraft(t *testing.T) {
 	tt := ui.NewTester(a.view, 1120, 820)
 	draft := a.edit
 	draft.Name, draft.Dirty = "My draft", true
-	for _, name := range []string{orbitSkin, pack.Name, classicSkin} {
+	for _, name := range []string{orbitSkin, litoSkin, pack.Name, classicSkin} {
 		tt.Key(ui.Cmd, ui.KeyK)
 		if !a.toolsOpen {
 			t.Fatal("picker shortcut")

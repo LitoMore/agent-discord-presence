@@ -96,6 +96,7 @@ var builtInIcons = map[string][2]func() *desktopIcon{
 	canopySkin: stockIcons("canopy"),
 	orbitSkin:  stockIcons("orbit"),
 	signalSkin: stockIcons("signal"),
+	litoSkin:   stockIcons("litomore"),
 }
 
 func loadPackIcon(root *os.Root, file string, kind iconKind) (*desktopIcon, error) {
@@ -223,7 +224,8 @@ func (a *nativeApp) iconPicker(c *ui.Context, kind iconKind) {
 				}
 			}
 		})
-		for row := range slices.Chunk(names, 6) {
+		const columns = 7
+		for row := range slices.Chunk(names, columns) {
 			ui.Row(c).Gap(6).Children(func() {
 				for _, name := range row {
 					img := a.iconFrom(name, kind)
@@ -246,7 +248,7 @@ func (a *nativeApp) iconPicker(c *ui.Context, kind iconKind) {
 					}
 					b.Children(func() { ui.Image(c, art).Size(side, side).Fit(ui.Contain).IgnoreInput(true) }).OnClick(func() { a.chooseIcon(kind, name) })
 				}
-				for range 6 - len(row) {
+				for range columns - len(row) {
 					ui.Box(c).Grow(1).Width(side)
 				}
 			})

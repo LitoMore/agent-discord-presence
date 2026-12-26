@@ -112,6 +112,9 @@ func (a *nativeApp) sourceMark(c *ui.Context, id string, fg, accent ui.Color, se
 }
 
 func (k markKey) render() *ui.Bitmap {
+	if rows, ok := lcdGlyphs[k.id]; ok && k.pack == litoSkin {
+		return k.litoMark(rows)
+	}
 	if rows, ok := lcdGlyphs[k.id]; ok && k.pack == pagerSkin {
 		ink := color.NRGBA{23, 57, 32, 255}
 		if k.dark {

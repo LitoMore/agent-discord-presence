@@ -25,6 +25,8 @@ func windowSizeFor(name string) skinSize {
 		size = skinSize{524, 520, 492, 488}
 	case signalSkin:
 		size = skinSize{780, 500, 760, 480}
+	case litoSkin:
+		size = skinSize{760, 504, 760, 504}
 	default:
 		return skinSize{1120, 820, 760, 620}
 	}

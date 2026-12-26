@@ -293,6 +293,7 @@ func TestSkinWindowRegions(t *testing.T) {
 		canopySkin: {{254, 170}, {579, 187}, {35, 327}, {593, 533}, {633, 510}},
 		orbitSkin:  {{61, 213}, {370, 168}, {175, 420}, {480, 425}},
 		signalSkin: {{294, 287}, {463, 290}, {380, 521}},
+		litoSkin:   {{72, 86}, {742, 181}, {330, 546}},
 	}
 	for _, skin := range skins[1:] {
 		t.Run(skin, func(t *testing.T) {
@@ -359,6 +360,7 @@ func TestSkinKeyRegistration(t *testing.T) {
 		{laserSkin, [6][2]int{{108, 163}, {129, 152}, {150, 144}, {371, 472}, {466, 472}, {596, 472}}},
 		{canopySkin, [6][2]int{{384, 206}, {420, 206}, {457, 206}, {594, 520}, {478, 517}, {470, 571}}},
 		{orbitSkin, [6][2]int{{315, 384}, {365, 379}, {415, 372}, {641, 143}, {636, 389}, {639, 293}}},
+		{litoSkin, [6][2]int{{40, 134}, {76, 134}, {112, 134}, {313, 134}, {193, 290}, {678, 459}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := skinFixture(tc.name)
@@ -427,6 +429,20 @@ func TestSkinCharmAndCaption(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSkinLitoMoreLiveBadge(t *testing.T) {
+	a := skinFixture(litoSkin)
+	s := windowSizeFor(litoSkin)
+	tt := ui.NewTester(a.view, s.width, s.height)
+	if !tt.HasText("LIVE") || tt.HasText("OFF") {
+		t.Fatal("missing running badge")
+	}
+	a.data.Status = nil
+	tt.Frame()
+	if !tt.HasText("OFF") || tt.HasText("LIVE") {
+		t.Fatal("badge did not follow the stopped service")
 	}
 }
 

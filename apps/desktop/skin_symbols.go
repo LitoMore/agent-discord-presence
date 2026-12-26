@@ -28,6 +28,7 @@ var skinSymbols = map[string]*ui.SVG{
 
 var skinSymbolNames = map[string][3]string{
 	signalSkin:   {"meters", "adjust", "play"},
+	litoSkin:     {"radio", "refresh", "heart"},
 	modMotif:     {"flash", "meters", "next"},
 	bowMotif:     {"bell", "paw", "heart"},
 	fireflyMotif: {"star", "leaf", "star"},
