@@ -19,3 +19,5 @@ func setNativeButtonsHidden(w *mygo.Window, hidden bool) {
 		}
 	}
 }
+
+func syncShapedWindowFrame(*mygo.Window, bool) {}

@@ -55,11 +55,13 @@ func (a *nativeApp) applySkin() {
 	if !skinWindowChrome() || a.bridge.main == nil {
 		return
 	}
+	shaped := a.validSkin(a.prefs.Skin) != classicSkin
 	material := mygo.VibrancySidebar
-	if a.validSkin(a.prefs.Skin) != classicSkin {
+	if shaped {
 		material = mygo.VibrancyNone
 	}
 	a.bridge.main.SetVibrancy(material)
+	syncShapedWindowFrame(a.bridge.main, shaped)
 }
 
 func (a *nativeApp) skinPicker(c *ui.Context) {
