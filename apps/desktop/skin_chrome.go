@@ -94,16 +94,13 @@ func (a *nativeApp) classicTitleBar(c *ui.Context) {
 		ui.Box(c).Height(44).Shrink(0).DragWindow()
 		return
 	}
+	w := a.bridge.main
+	fullscreen := w != nil && w.IsFullScreen()
+	maximized := w != nil && w.IsMaximized()
+	maximizeLabel, maximizeIcon, snap := classicCaptionState(fullscreen, maximized)
 	t := c.Theme()
 	ui.Row(c).Height(44).Shrink(0).AlignItems(ui.Start).DragWindow().Children(func() {
 		ui.Spacer(c)
-		maximized := a.bridge.main != nil && a.bridge.main.IsMaximized()
-		maximizeLabel := "Maximize window"
-		maximizeIcon := classicMaximizeIcon
-		if maximized {
-			maximizeLabel = "Restore window"
-			maximizeIcon = classicRestoreIcon
-		}
 		for i, label := range []string{"Minimize window", maximizeLabel, "Close window"} {
 			b := ui.ButtonBase(c.Key("classic-window-"+label)).Size(46, 32).Center().Label(a.t(label)).Tooltip(a.t(label))
 			ink := t.Text
@@ -117,7 +114,7 @@ func (a *nativeApp) classicTitleBar(c *ui.Context) {
 			}
 			icon := []*ui.SVG{windowSymbols[1], maximizeIcon, windowSymbols[0]}[i]
 			b.Children(func() { ui.Icon(c, icon).Size(12, 12).TextColor(ink) })
-			if i == 1 {
+			if i == 1 && snap {
 				b.MaximizeButton()
 			}
 			b.OnClick(func() {
@@ -126,7 +123,7 @@ func (a *nativeApp) classicTitleBar(c *ui.Context) {
 					case 0:
 						w.Minimize()
 					case 1:
-						w.ToggleMaximize()
+						toggleClassicMaximize(w)
 					case 2:
 						w.Close()
 					}
@@ -134,6 +131,29 @@ func (a *nativeApp) classicTitleBar(c *ui.Context) {
 			})
 		}
 	})
+}
+
+// Full screen has its own restore state. MyGo's native snap overlay is
+// hidden in fullscreen; only mark the ordinary maximize/restore button.
+func classicCaptionState(fullscreen, maximized bool) (string, *ui.SVG, bool) {
+	if fullscreen || maximized {
+		return "Restore window", classicRestoreIcon, !fullscreen
+	}
+	return "Maximize window", classicMaximizeIcon, true
+}
+
+type classicMaximizeWindow interface {
+	IsFullScreen() bool
+	SetFullScreen(bool)
+	ToggleMaximize()
+}
+
+func toggleClassicMaximize(w classicMaximizeWindow) {
+	if w.IsFullScreen() {
+		w.SetFullScreen(false)
+		return
+	}
+	w.ToggleMaximize()
 }
 
 var classicMaximizeIcon = symbol("M3 3H21V21H3ZM5 5V19H19V5Z")

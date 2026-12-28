@@ -38,8 +38,11 @@ func TestWindowsClassicCaption(t *testing.T) {
 			t.Fatalf("skin key %s: %v present=%v", label, r, ok)
 		}
 	}
-	a.prefs.Skin = classicSkin
-	a.applySkin()
+	// The user opens the skin dialog with Ctrl+K and chooses Classic.
+	tt.Key(ui.Cmd, ui.KeyK)
+	if err := tt.Click(classicSkin); err != nil {
+		t.Fatal(err)
+	}
 	tt.SetSize(1120, 820)
 	tt.Frame()
 	if a.input.rects != nil || !tt.HasText("Overview") {
@@ -102,5 +105,48 @@ func TestSkinChromeCapabilities(t *testing.T) {
 	}
 	if windowChrome != want {
 		t.Fatalf("unexpected native window capabilities: %+v, want %+v", windowChrome, want)
+	}
+}
+
+type fakeClassicWindow struct {
+	fullscreen, maximized    bool
+	exitCalls, maximizeCalls int
+}
+
+func (w *fakeClassicWindow) IsFullScreen() bool { return w.fullscreen }
+func (w *fakeClassicWindow) SetFullScreen(v bool) {
+	w.fullscreen = v
+	w.exitCalls++
+}
+func (w *fakeClassicWindow) ToggleMaximize() {
+	w.maximized = !w.maximized
+	w.maximizeCalls++
+}
+
+func TestClassicCaptionFullScreenRestore(t *testing.T) {
+	for _, tc := range []struct {
+		fullscreen, maximized    bool
+		label                    string
+		snap, wantMaximized      bool
+		exitCalls, maximizeCalls int
+	}{
+		{false, false, "Maximize window", true, true, 0, 1},
+		{false, true, "Restore window", true, false, 0, 1},
+		{true, false, "Restore window", false, false, 1, 0},
+		{true, true, "Restore window", false, true, 1, 0},
+	} {
+		w := &fakeClassicWindow{fullscreen: tc.fullscreen, maximized: tc.maximized}
+		label, icon, snap := classicCaptionState(w.fullscreen, w.maximized)
+		wantIcon := classicMaximizeIcon
+		if tc.fullscreen || tc.maximized {
+			wantIcon = classicRestoreIcon
+		}
+		if label != tc.label || icon != wantIcon || snap != tc.snap {
+			t.Fatalf("caption for fullscreen=%v, maximized=%v: %s snap=%v", tc.fullscreen, tc.maximized, label, snap)
+		}
+		toggleClassicMaximize(w)
+		if w.fullscreen || w.maximized != tc.wantMaximized || w.exitCalls != tc.exitCalls || w.maximizeCalls != tc.maximizeCalls {
+			t.Fatalf("wrong restore transition from fullscreen=%v, maximized=%v: %+v", tc.fullscreen, tc.maximized, w)
+		}
 	}
 }
