@@ -75,7 +75,9 @@ export async function npmLatestVersion(name: string, signal: AbortSignal): Promi
   if (!validPackageName(name)) throw new Error('Invalid npm plugin package name');
   const {stdout} = await npmCommand(['view', `${name}@latest`, 'version', '--json', '--prefer-online',
     '--fetch-retries=0', '--fetch-timeout=3500'], signal);
-  const version: unknown = JSON.parse(stdout);
+  // npm 12 wraps even a single @latest result in an array.
+  const result: unknown = JSON.parse(stdout);
+  const version: unknown = Array.isArray(result) && result.length === 1 ? result[0] : result;
   if (typeof version !== 'string' || version.length > 256) throw new Error('npm did not return a version');
   return version;
 }

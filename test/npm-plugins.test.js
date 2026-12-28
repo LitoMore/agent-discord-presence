@@ -64,7 +64,9 @@ test('global npm discovery handles upgrades, user choices and uninstall/reinstal
   await changePlugin('orbit','disable');await refreshGlobalNpmPlugins(true);assert.equal(getPlugin('orbit').enabled,false);
   await packageVersion('1.1.0-rc.9');await refreshGlobalNpmPlugins(true);
   assert.equal((await handleDesktopRequest({action: 'snapshot'})).snapshot.pluginUpdates.orbit, undefined);
-  await writeFile(latest, JSON.stringify('1.1.0-rc.10'));
+  await writeFile(latest, JSON.stringify(['1.1.0', '1.2.0']));
+  assert.deepEqual((await handleDesktopRequest({action: 'plugin-refresh'})).snapshot.pluginUpdates.orbit, {status: 'failed'});
+  await writeFile(latest, JSON.stringify(['1.1.0-rc.10']));
   const prerelease = await handleDesktopRequest({action: 'plugin-refresh'});
   assert.deepEqual(prerelease.snapshot.pluginUpdates.orbit, {status: 'available', version: '1.1.0-rc.10'});
   await packageVersion('1.1.0');await refreshGlobalNpmPlugins(true);
