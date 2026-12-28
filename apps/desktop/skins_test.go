@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -284,8 +283,8 @@ func (in *skinInput) acceptsPoint(x, y int) bool {
 }
 
 func TestSkinWindowRegions(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("macOS input regions")
+	if !windowChrome.inputRegions {
+		t.Skip("shaped skin windows")
 	}
 	cases := map[string][][2]int{
 		pagerSkin:  {{722, 233}, {30, 81}, {539, 555}},
@@ -349,8 +348,8 @@ func TestSkinWindowRegions(t *testing.T) {
 // Centers measured on the 760 × 620 render. These must stay on the
 // physical keys even if the title bar or the layout insets change.
 func TestSkinKeyRegistration(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("macOS window keys")
+	if !windowChrome.skinControls {
+		t.Skip("custom skin window keys")
 	}
 	for _, tc := range []struct {
 		name   string

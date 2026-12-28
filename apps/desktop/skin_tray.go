@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"runtime"
 	"sync"
 
 	"github.com/egoist/mygo/ui"
@@ -67,7 +66,7 @@ func (s shell) rect(r ui.Rect) ui.Rect {
 func (a *nativeApp) deviceTray(c *ui.Context) {
 	w, h := c.Size()
 	name := a.prefs.Skin
-	if runtime.GOOS == "darwin" {
+	if windowChrome.transparent {
 		c.Root().Background(ui.Transparent)
 	} else {
 		c.Root().Background(c.Theme().Background)

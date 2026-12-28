@@ -3,11 +3,9 @@ package main
 import (
 	"maps"
 	"math"
-	"runtime"
 	"slices"
 	"sync"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -54,14 +52,9 @@ func (a *nativeApp) applySkin() {
 	a.validateIcons()
 	a.syncIcons()
 	a.resizeForSkin()
-	if runtime.GOOS != "darwin" || a.bridge.main == nil {
-		return
+	if w := a.bridge.main; w != nil {
+		syncSkinWindowAppearance(w, a.validSkin(a.prefs.Skin) != classicSkin)
 	}
-	material := mygo.VibrancySidebar
-	if a.validSkin(a.prefs.Skin) != classicSkin {
-		material = mygo.VibrancyNone
-	}
-	a.bridge.main.SetVibrancy(material)
 }
 
 func (a *nativeApp) skinPicker(c *ui.Context) {
@@ -98,7 +91,7 @@ func (a *nativeApp) skinView(c *ui.Context) {
 	if pack != nil && pack.Chrome == nil {
 		head = 50
 	}
-	if runtime.GOOS != "darwin" {
+	if !windowChrome.skinControls {
 		head += 42
 	}
 	if msg := a.skinError(); msg != "" {

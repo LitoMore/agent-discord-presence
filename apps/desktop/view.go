@@ -105,7 +105,7 @@ func (a *nativeApp) view(c *ui.Context) {
 		// Descendant buttons and scrollbar thumbs win the hit test before
 		// the parent drag handle. Plain artwork and labels move the window.
 		theme := *t
-		if runtime.GOOS == "darwin" {
+		if windowChrome.transparent {
 			c.Root().Background(ui.Transparent)
 		} else {
 			c.Root().Background(t.Background)
@@ -124,7 +124,7 @@ func (a *nativeApp) view(c *ui.Context) {
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
 		a.sidebar(c)
 		ui.Column(c).Grow(1).MinWidth(0).Background(t.Background).Children(func() {
-			ui.Box(c).Height(44).Shrink(0).DragWindow()
+			a.classicTitleBar(c)
 			ui.Scroll(c).Scrollbars(false).Grow(1).Children(func() {
 				ui.Column(c).Padding(12, 28, 30, 28).Gap(0).Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Gap(16).Margin(0, 0, 30, 0).Children(func() {
