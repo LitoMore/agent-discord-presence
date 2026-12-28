@@ -35,3 +35,24 @@ jobs:
       - run: go -C apps/desktop test -count=1 ./...
       - run: npm run desktop:check
       - run: go -C apps/desktop tool mygo vet
+
+  desktop-window:
+    name: Desktop window (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache-dependency-path: apps/desktop/go.sum
+      # Run the platform-specific native UI code paths with headless fixtures.
+      # The full Linux/Node integration suite remains in the test job above.
+      - run: go -C apps/desktop test -count=1 -run '^Test(WindowsClassicCaption|ResizeFramePreservesSkinHoles|NativeInputFrameChangesWithoutRebuildingSkin|SkinChromeCapabilities|DwmAttributeFailure|SkinWindowRegions|SkinKeyRegistration|SkinPanelNavigation|SkinPanelSwitchKeepsDraft|TrayDevices|TrayShapeIsIndependent)$' ./...
+      - run: go -C apps/desktop vet ./...
