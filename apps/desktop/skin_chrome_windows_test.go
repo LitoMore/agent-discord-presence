@@ -68,3 +68,82 @@ func TestClassicCaptionInsetClearsNativeResizeStrip(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeFrameCache(t *testing.T) {
+	window := &mygo.Window{}
+	key := nativeFrameKey{window: window, w: 444, h: 307, dpi: 96}
+	normal := nativeFrame{{X: -8, Y: 0, Width: 8, Height: 315}}
+	scaled := nativeFrame{{X: -10, Y: 0, Width: 10, Height: 317}}
+	in := skinInput{
+		key:   shapeKey{skin: pagerSkin, w: key.w, h: key.h},
+		rects: []mygo.Rectangle{{X: 20, Y: 30, Width: 400, Height: 260}},
+	}
+	artwork := in.key
+	reads := 0
+	next := normal
+	read := func() nativeFrame { reads++; return next }
+	check := func(label string, sizing, rebuilt, changed bool, wantReads int, want nativeFrame) {
+		t.Helper()
+		frame := in.native.get(key, sizing, read)
+		if reads != wantReads || frame != want {
+			t.Fatalf("%s: frame=%v want=%v reads=%d want=%d", label, frame, want, reads, wantReads)
+		}
+		region, gotChanged := in.regionFor(frame, rebuilt)
+		if gotChanged != changed {
+			t.Fatalf("%s: changed=%v want=%v", label, gotChanged, changed)
+		}
+		if changed {
+			effective := skinInput{rects: region}
+			if effective.acceptsPoint(-9, 100) != (frame == scaled) ||
+				effective.acceptsPoint(-4, 100) != (frame != (nativeFrame{})) ||
+				!effective.acceptsPoint(50, 50) || effective.acceptsPoint(4, 4) {
+				t.Fatalf("%s: incorrect native edge or skin input region", label)
+			}
+		}
+		if in.key != artwork || len(in.rects) != 1 {
+			t.Fatalf("%s: invalidated pure artwork", label)
+		}
+	}
+	check("initial", true, true, true, 1, normal)
+	for i := 0; i < 120; i++ {
+		check("steady UI frames", true, false, false, 1, normal)
+	}
+	check("artwork rebuilt without geometry change", true, true, true, 1, normal)
+
+	// Move/resize/display events mark the frame dirty; multiple events can
+	// coalesce before the next draw. A different edge need not alter the skin.
+	next = scaled
+	in.native.invalidate()
+	in.native.invalidate()
+	check("dirty geometry", true, false, true, 2, scaled)
+	check("steady after event", true, false, false, 2, scaled)
+
+	// A DPI transition without any geometry event or change to artwork size.
+	key.dpi = 144
+	next = normal
+	check("same DIPs, different DPI", true, false, true, 3, normal)
+	key.w++
+	check("layout resize before native event", true, false, false, 4, normal)
+
+	// Native style/state guard is checked even if a callback was missed.
+	check("maximized", false, false, true, 4, nativeFrame{})
+	check("fullscreen", false, false, false, 4, nativeFrame{})
+	next = scaled
+	check("restored", true, false, true, 5, scaled)
+	check("not resizable or minimized", false, false, true, 5, nativeFrame{})
+	next = normal
+	check("resizable or restored", true, false, true, 6, normal)
+
+	// A fresh native window and an unknown DPI cannot reuse the old frame.
+	key.window = &mygo.Window{}
+	check("new window", true, false, false, 7, normal)
+	key.dpi = 0
+	check("unknown DPI", true, false, false, 8, normal)
+	check("unknown DPI fallback", true, false, false, 9, normal)
+	key.dpi = 96
+	check("known DPI again", true, false, false, 10, normal)
+	in.reset(nil)
+	if in.native.valid || in.window != nil || in.applied {
+		t.Fatal("native geometry cache survived input reset")
+	}
+}

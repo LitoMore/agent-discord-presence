@@ -50,7 +50,7 @@ func main() {
 			HideWindowButtons: windowChrome.hideNativeButtons,
 			Vibrancy:          mygo.VibrancySidebar,
 		})
-		observeNativeInputFrame(d.main)
+		observeNativeInputFrame(d.main, &a.input)
 		// A hidden window does not need to monitor global pointer motion.
 		d.main.OnHide(func() {
 			a.input.hidden = true

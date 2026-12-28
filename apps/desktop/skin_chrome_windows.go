@@ -37,22 +37,68 @@ func nativeFrameFor(outer, client mygo.Rectangle) nativeFrame {
 	return f
 }
 
-func nativeInputFrame(w *mygo.Window) nativeFrame {
-	if !w.IsResizable() || w.IsMaximized() || w.IsFullScreen() {
-		return nativeFrame{}
-	}
-	return nativeFrameFor(w.Bounds(), w.ContentBounds())
+// Bounds and ContentBounds both enumerate displays in MyGo. Cache only
+// their sizing frame, independently of the artwork and its applied region.
+type nativeFrameKey struct {
+	window *mygo.Window
+	w, h   float32
+	dpi    uintptr
 }
 
-// A DPI transition can preserve the content DIPs. Invalidate on native
-// geometry/state events so the cached silhouette can be reused immediately.
-func observeNativeInputFrame(w *mygo.Window) {
-	w.OnMove(w.Invalidate)
-	w.OnResize(w.Invalidate)
-	w.OnMaximize(w.Invalidate)
-	w.OnUnmaximize(w.Invalidate)
-	w.OnEnterFullScreen(w.Invalidate)
-	w.OnLeaveFullScreen(w.Invalidate)
+type nativeFrameCache struct {
+	key   nativeFrameKey
+	frame nativeFrame
+	valid bool
+}
+
+func (c *nativeFrameCache) invalidate() { c.valid = false }
+
+func (c *nativeFrameCache) get(key nativeFrameKey, sizing bool, read func() nativeFrame) nativeFrame {
+	if !sizing {
+		c.invalidate()
+		return nativeFrame{}
+	}
+	// If the per-window DPI API is unavailable or fails, retain the old
+	// uncached behavior rather than assume a monitor's DPI cannot change.
+	if !c.valid || key.dpi == 0 || c.key != key {
+		c.key, c.frame = key, read()
+		c.valid = key.dpi != 0
+	}
+	return c.frame
+}
+
+func (c *nativeFrameCache) frameFor(w *mygo.Window, shape shapeKey) nativeFrame {
+	sizing := w.IsResizable() && !w.IsMaximized() && !w.IsFullScreen() && !w.IsMinimized()
+	key := nativeFrameKey{window: w, w: shape.w, h: shape.h}
+	if sizing && procGetDpiForWindow.Find() == nil {
+		// WM_DPICHANGED can leave the DIP dimensions unchanged and MyGo
+		// exposes no per-window DPI event. This is a cheap HWND query.
+		key.dpi, _, _ = procGetDpiForWindow.Call(w.NativeHandle())
+	}
+	return c.get(key, sizing, func() nativeFrame {
+		return nativeFrameFor(w.Bounds(), w.ContentBounds())
+	})
+}
+
+// Move events also matter on a single display: rounding from screen pixels
+// to DIPs can change an edge by one DIP. Resize and state changes can alter
+// the native frame without changing the artwork.
+func observeNativeInputFrame(w *mygo.Window, in *skinInput) {
+	dirty := func() {
+		in.native.invalidate()
+		w.Invalidate()
+	}
+	w.OnMove(dirty)
+	w.OnResize(dirty)
+	w.OnMaximize(dirty)
+	w.OnUnmaximize(dirty)
+	w.OnEnterFullScreen(dirty)
+	w.OnLeaveFullScreen(dirty)
+	w.OnMinimize(dirty)
+	w.OnRestore(dirty)
+	w.OnShow(dirty)
+	off := mygo.Screen.OnDisplaysChanged(dirty)
+	w.OnClosed(off)
 }
 
 // Match MyGo v0.9's hidden-titlebar topEdge height at the current window

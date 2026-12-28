@@ -10,7 +10,10 @@ var windowChrome = skinChromeCapabilities{}
 
 func setNativeButtonsHidden(*mygo.Window, bool)   {}
 func syncSkinWindowAppearance(*mygo.Window, bool) {}
-func nativeInputFrame(*mygo.Window) nativeFrame   { return nativeFrame{} }
-func observeNativeInputFrame(*mygo.Window)        {}
+
+type nativeFrameCache struct{}
+
+func (*nativeFrameCache) frameFor(*mygo.Window, shapeKey) nativeFrame { return nativeFrame{} }
+func observeNativeInputFrame(*mygo.Window, *skinInput)                {}
 
 func classicCaptionTopInset(*mygo.Window) float32 { return 0 }

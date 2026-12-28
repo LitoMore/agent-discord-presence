@@ -10,8 +10,10 @@ var windowChrome = skinChromeCapabilities{
 	switchNativeButtons: true,
 }
 
-func nativeInputFrame(*mygo.Window) nativeFrame { return nativeFrame{} }
-func observeNativeInputFrame(*mygo.Window)      {}
+type nativeFrameCache struct{}
+
+func (*nativeFrameCache) frameFor(*mygo.Window, shapeKey) nativeFrame { return nativeFrame{} }
+func observeNativeInputFrame(*mygo.Window, *skinInput)                {}
 
 func syncSkinWindowAppearance(w *mygo.Window, shaped bool) {
 	material := mygo.VibrancySidebar

@@ -27,6 +27,8 @@ type skinInput struct {
 	building *inputShape
 	rects    []mygo.Rectangle
 	frame    nativeFrame
+	native   nativeFrameCache
+	window   *mygo.Window
 	applied  bool
 	hidden   bool
 	popup    bool
@@ -39,6 +41,8 @@ func (a *nativeApp) resetInput() {
 // Each native window owns its own input mask. The menu bar panel can
 // remain interactive while the main window is hidden or showing a modal.
 func (in *skinInput) reset(w *mygo.Window) {
+	in.native = nativeFrameCache{}
+	in.window = nil
 	if in.key.skin == "" {
 		return
 	}
@@ -93,7 +97,12 @@ func (in *skinInput) apply(w *mygo.Window) {
 	if w == nil || in.hidden || in.key.skin == "" {
 		return
 	}
-	if region, changed := in.regionFor(nativeInputFrame(w), rebuilt); changed {
+	if in.window != w {
+		in.window = w
+		in.applied = false
+		in.native = nativeFrameCache{}
+	}
+	if region, changed := in.regionFor(in.native.frameFor(w, in.key), rebuilt); changed {
 		w.SetInputRegion(region)
 	}
 }
