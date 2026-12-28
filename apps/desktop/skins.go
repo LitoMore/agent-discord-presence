@@ -17,9 +17,10 @@ const (
 	canopySkin  = "Canopy FM"
 	orbitSkin   = "Orbital radio"
 	signalSkin  = "Signal desk"
+	litoSkin    = "LitoMore Live"
 )
 
-var skins = []string{classicSkin, pagerSkin, laserSkin, canopySkin, orbitSkin, signalSkin}
+var skins = []string{classicSkin, pagerSkin, laserSkin, canopySkin, orbitSkin, signalSkin, litoSkin}
 
 // Skins only change the local controls. Never substitute skin art for an
 // activity asset or make a service request when the user changes skins.
@@ -121,6 +122,8 @@ func (a *nativeApp) skinView(c *ui.Context) {
 		a.orbitView(c, area)
 	case signalSkin:
 		a.signalView(c, area)
+	case litoSkin:
+		a.litoView(c, area)
 	}
 }
 
@@ -267,6 +270,8 @@ func (a *nativeApp) sourceList(c *ui.Context, fg, accent ui.Color, compact bool)
 					b.Background(fg.Alpha(.045))
 				}
 				switch a.skinMotif() {
+				case litoSkin:
+					b.Height(67).Radius(4).Cursor(ui.CursorPointer)
 				case modMotif:
 					b.Radius(4)
 				case bowMotif:

@@ -1,9 +1,11 @@
 {
   "name": "agent-discord-presence",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "author": "LitoMore",
   "description": "Shared Discord Rich Presence for Codex, Claude Code, OpenCode, Pi, DeepSeek Harness, and Antigravity",
-  "keywords": ["pi-package"],
+  "keywords": [
+    "pi-package"
+  ],
   "repository": "https://github.com/LitoMore/agent-discord-presence",
   "type": "module",
   "license": "MIT",
