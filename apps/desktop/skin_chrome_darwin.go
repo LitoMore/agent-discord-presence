@@ -35,3 +35,5 @@ func setNativeButtonsHidden(w *mygo.Window, hidden bool) {
 		}
 	}
 }
+
+func classicCaptionTopInset(*mygo.Window) float32 { return 0 }

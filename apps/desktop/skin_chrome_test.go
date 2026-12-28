@@ -17,7 +17,7 @@ func TestWindowsClassicCaption(t *testing.T) {
 	tt := ui.NewTester(a.view, 1120, 820)
 	for _, label := range []string{"Minimize window", "Maximize window", "Close window"} {
 		r, ok := tt.Find(label)
-		if !ok || r.Y+r.H > 44 || r.X < 980 {
+		if !ok || r.Y < classicCaptionTopInset(nil) || r.Y+r.H > 44 || r.X < 980 {
 			t.Fatalf("Classic caption %s: %v present=%v", label, r, ok)
 		}
 	}

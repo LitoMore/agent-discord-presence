@@ -98,8 +98,9 @@ func (a *nativeApp) classicTitleBar(c *ui.Context) {
 	fullscreen := w != nil && w.IsFullScreen()
 	maximized := w != nil && w.IsMaximized()
 	maximizeLabel, maximizeIcon, snap := classicCaptionState(fullscreen, maximized)
+	top := classicCaptionTopInset(w)
 	t := c.Theme()
-	ui.Row(c).Height(44).Shrink(0).AlignItems(ui.Start).DragWindow().Children(func() {
+	ui.Row(c).Height(max(44, top+32)).Padding(top, 0, 0, 0).Shrink(0).AlignItems(ui.Start).DragWindow().Children(func() {
 		ui.Spacer(c)
 		for i, label := range []string{"Minimize window", maximizeLabel, "Close window"} {
 			b := ui.ButtonBase(c.Key("classic-window-"+label)).Size(46, 32).Center().Label(a.t(label)).Tooltip(a.t(label))

@@ -43,3 +43,28 @@ func TestDwmAttributeFailure(t *testing.T) {
 		}
 	}
 }
+
+func TestClassicCaptionInsetClearsNativeResizeStrip(t *testing.T) {
+	for _, tc := range []struct {
+		dpi, border int
+		want        float32
+	}{
+		{96, 8, 9},
+		{120, 9, 8},
+		{120, 10, 9},
+		{144, 11, 8},
+		{144, 12, 9},
+		{144, 20, 14},
+		{192, 13, 7},
+		{192, 17, 9},
+		{96, 0, 0},
+	} {
+		got := captionInsetDIP(tc.border, tc.dpi)
+		if got != tc.want {
+			t.Fatalf("dpi=%d native pixels=%d: inset=%v want=%v", tc.dpi, tc.border, got, tc.want)
+		}
+		if tc.border > 0 && int(got*float32(tc.dpi)/96) <= tc.border {
+			t.Fatalf("caption inset overlaps native edge at dpi=%d", tc.dpi)
+		}
+	}
+}

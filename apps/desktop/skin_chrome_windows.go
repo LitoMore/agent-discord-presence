@@ -55,6 +55,57 @@ func observeNativeInputFrame(w *mygo.Window) {
 	w.OnLeaveFullScreen(w.Invalidate)
 }
 
+// Match MyGo v0.9's hidden-titlebar topEdge height at the current window
+// DPI. It owns an actual child HWND above the UI; drawing over it does
+// not make the caption buttons clickable. Allow a pixel beyond the edge,
+// rounding up into DIPs so native hit-test and UI never overlap.
+func classicCaptionTopInset(w *mygo.Window) float32 {
+	if w != nil && (!w.IsResizable() || w.IsMaximized() || w.IsFullScreen()) {
+		return 0
+	}
+	dpi := 96
+	if w != nil && procGetDpiForWindow.Find() == nil {
+		if d, _, _ := procGetDpiForWindow.Call(w.NativeHandle()); d != 0 {
+			dpi = int(d)
+		} else {
+			dpi = systemDPI()
+		}
+	} else if w != nil {
+		dpi = systemDPI()
+	}
+	border := (8*dpi + 48) / 96 // MyGo's fallback, in physical pixels.
+	if w != nil && procGetSystemMetricsForDpi.Find() == nil {
+		frame, _, _ := procGetSystemMetricsForDpi.Call(33, uintptr(dpi))   // SM_CYSIZEFRAME
+		padding, _, _ := procGetSystemMetricsForDpi.Call(92, uintptr(dpi)) // SM_CXPADDEDBORDER
+		if frame+padding > 0 {
+			border = int(frame + padding)
+		}
+	}
+	return captionInsetDIP(border, dpi)
+}
+
+func systemDPI() int {
+	if procGetDpiForSystem.Find() == nil {
+		if d, _, _ := procGetDpiForSystem.Call(); d != 0 {
+			return int(d)
+		}
+	}
+	return 96
+}
+
+func captionInsetDIP(border, dpi int) float32 {
+	if border <= 0 || dpi <= 0 {
+		return 0
+	}
+	return float32(((border+1)*96 + dpi - 1) / dpi)
+}
+
+var (
+	procGetDpiForWindow        = syscall.NewLazyDLL("user32.dll").NewProc("GetDpiForWindow")
+	procGetDpiForSystem        = syscall.NewLazyDLL("user32.dll").NewProc("GetDpiForSystem")
+	procGetSystemMetricsForDpi = syscall.NewLazyDLL("user32.dll").NewProc("GetSystemMetricsForDpi")
+)
+
 var (
 	procDwmSetWindowAttribute = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 )
