@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"runtime"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -30,7 +29,7 @@ func TestSkinPanelNavigation(t *testing.T) {
 			click("Agents")
 			tt.SetSize(760, 620)
 			tt.Frame()
-			if runtime.GOOS == "darwin" && (a.acceptsPoint(0, 0) || !a.input.key.expanded) {
+			if windowChrome.inputRegions && (a.acceptsPoint(0, 0) || !a.input.key.expanded) {
 				t.Fatal("expected a shaped panel")
 			}
 			click("Install from GitHub or npm…")
@@ -73,7 +72,7 @@ func TestSkinPanelNavigation(t *testing.T) {
 			}
 			tt.Key(0, ui.KeyEscape)
 			tt.Frame()
-			if runtime.GOOS == "darwin" && a.input.rects == nil {
+			if windowChrome.inputRegions && a.input.rects == nil {
 				t.Fatal("picker left input unshaped")
 			}
 			click("Overview")
@@ -111,7 +110,7 @@ func TestSkinPanelSwitchKeepsDraft(t *testing.T) {
 		if a.prefs.Skin != name || a.page != "Appearance" || a.edit != draft || !tt.HasText("My draft") {
 			t.Fatalf("lost draft switching to %s", name)
 		}
-		if runtime.GOOS == "darwin" && (a.input.rects == nil) != (name == classicSkin) {
+		if windowChrome.inputRegions && (a.input.rects == nil) != (name == classicSkin) {
 			t.Fatal("wrong input shape for", name)
 		}
 	}

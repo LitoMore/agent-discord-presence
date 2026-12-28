@@ -44,6 +44,8 @@ var chineseMessages = map[string]string{
 	"Close window":             "关闭窗口",
 	"Minimize window":          "最小化窗口",
 	"Toggle full screen":       "切换全屏",
+	"Maximize window":          "最大化窗口",
+	"Restore window":           "还原窗口",
 	"Pocket pager":             "BB 机",
 	"Skins":                    "换肤",
 	"Previous session":         "上一条会话",

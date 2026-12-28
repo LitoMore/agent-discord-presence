@@ -5,7 +5,6 @@ import (
 	"image"
 	"image/draw"
 	"math"
-	"runtime"
 	"slices"
 
 	"github.com/egoist/mygo"
@@ -27,6 +26,10 @@ type skinInput struct {
 	key      shapeKey
 	building *inputShape
 	rects    []mygo.Rectangle
+	frame    nativeFrame
+	native   nativeFrameCache
+	window   *mygo.Window
+	applied  bool
 	hidden   bool
 	popup    bool
 }
@@ -38,12 +41,16 @@ func (a *nativeApp) resetInput() {
 // Each native window owns its own input mask. The menu bar panel can
 // remain interactive while the main window is hidden or showing a modal.
 func (in *skinInput) reset(w *mygo.Window) {
+	in.native = nativeFrameCache{}
+	in.window = nil
 	if in.key.skin == "" {
 		return
 	}
 	in.key = shapeKey{}
 	in.rects = nil
 	in.building = nil
+	in.frame = nativeFrame{}
+	in.applied = false
 	if w != nil {
 		w.SetInputRegion(nil)
 	}
@@ -54,7 +61,7 @@ func (a *nativeApp) modalOpen() bool {
 }
 
 func (a *nativeApp) beginShape(w, h float32, pack *skinPack, bar ui.TitleBar) {
-	if runtime.GOOS != "darwin" || a.input.hidden || a.modalOpen() {
+	if !windowChrome.inputRegions || a.input.hidden || a.modalOpen() {
 		return
 	}
 	count := 0
@@ -66,7 +73,7 @@ func (a *nativeApp) beginShape(w, h float32, pack *skinPack, bar ui.TitleBar) {
 }
 
 func (in *skinInput) begin(key shapeKey) {
-	if runtime.GOOS != "darwin" || in.hidden || key == in.key {
+	if !windowChrome.inputRegions || in.hidden || key == in.key {
 		return
 	}
 	in.key = key
@@ -82,13 +89,32 @@ func (a *nativeApp) endShape() {
 }
 
 func (in *skinInput) apply(w *mygo.Window) {
-	if m := in.building; m != nil {
-		in.rects = m.rectangles()
+	rebuilt := in.building != nil
+	if rebuilt {
+		in.rects = in.building.rectangles()
 		in.building = nil
-		if w != nil {
-			w.SetInputRegion(in.rects)
-		}
 	}
+	if w == nil || in.hidden || in.key.skin == "" {
+		return
+	}
+	if in.window != w {
+		in.window = w
+		in.applied = false
+		in.native = nativeFrameCache{}
+	}
+	if region, changed := in.regionFor(in.native.frameFor(w, in.key), rebuilt); changed {
+		w.SetInputRegion(region)
+	}
+}
+
+// Recompose native hit testing even when the artwork has not changed:
+// monitor DPI, maximization and fullscreen can alter the sizing frame.
+func (in *skinInput) regionFor(frame nativeFrame, rebuilt bool) ([]mygo.Rectangle, bool) {
+	if in.applied && !rebuilt && frame == in.frame {
+		return nil, false
+	}
+	in.frame, in.applied = frame, true
+	return frame.appendTo(in.rects), true
 }
 
 type span struct{ lo, hi int }
@@ -228,4 +254,22 @@ func (m *inputShape) rectangles() []mygo.Rectangle {
 		prev, next = next, prev
 	}
 	return out
+}
+
+// A platform can add non-artwork input rectangles (for example, native
+// resize handles). The zero value adds nothing; a fixed array is comparable
+// and lets the native cache be checked without rebuilding the skin.
+type nativeFrame [4]mygo.Rectangle
+
+func (f nativeFrame) appendTo(region []mygo.Rectangle) []mygo.Rectangle {
+	if f == (nativeFrame{}) {
+		return region
+	}
+	region = slices.Clone(region)
+	for _, r := range f {
+		if r.Width > 0 && r.Height > 0 {
+			region = append(region, r)
+		}
+	}
+	return region
 }
