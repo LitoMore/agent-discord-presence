@@ -43,7 +43,7 @@ func (a *nativeApp) trayWindowOptions(anchor, area mygo.Rectangle) mygo.WindowOp
 	}
 	return mygo.WindowOptions{
 		Title: "Presence", Content: ui.View(a.trayView), Width: width, Height: height, X: x, Y: y,
-		Transparent: skinWindowChrome(), Hidden: true, Frameless: true,
+		Transparent: windowChrome.transparent, Hidden: true, Frameless: true,
 		DisableResize: true, DisableMaximize: true, DisableMinimize: true,
 		DisableFullScreen: true, AlwaysOnTop: true, SkipTaskbar: true,
 	}

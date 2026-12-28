@@ -6,7 +6,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -52,16 +51,9 @@ func (a *nativeApp) applySkin() {
 	a.validateIcons()
 	a.syncIcons()
 	a.resizeForSkin()
-	if !skinWindowChrome() || a.bridge.main == nil {
-		return
+	if w := a.bridge.main; w != nil {
+		syncSkinWindowAppearance(w, a.validSkin(a.prefs.Skin) != classicSkin)
 	}
-	shaped := a.validSkin(a.prefs.Skin) != classicSkin
-	material := mygo.VibrancySidebar
-	if shaped {
-		material = mygo.VibrancyNone
-	}
-	a.bridge.main.SetVibrancy(material)
-	syncShapedWindowFrame(a.bridge.main, shaped)
 }
 
 func (a *nativeApp) skinPicker(c *ui.Context) {
@@ -98,7 +90,7 @@ func (a *nativeApp) skinView(c *ui.Context) {
 	if pack != nil && pack.Chrome == nil {
 		head = 50
 	}
-	if !skinWindowChrome() {
+	if !windowChrome.skinControls {
 		head += 42
 	}
 	if msg := a.skinError(); msg != "" {

@@ -3,11 +3,57 @@
 package main
 
 import (
+	"log"
 	"syscall"
 	"unsafe"
 
 	"github.com/egoist/mygo"
 )
+
+var windowChrome = skinChromeCapabilities{
+	transparent: true, inputRegions: true, skinControls: true,
+	hideNativeButtons: true, classicCaption: true,
+}
+
+// Windows' left, right and bottom sizing frame is outside the client area.
+// Its hidden title bar also has a thin resize strip at the client top.
+// Preserve the artwork's transparent corners and interior holes.
+func nativeFrameFor(outer, client mygo.Rectangle) nativeFrame {
+	if client.Width <= 0 || client.Height <= 0 {
+		return nativeFrame{}
+	}
+	left := max(0, client.X-outer.X)
+	right := max(0, outer.X+outer.Width-client.X-client.Width)
+	bottom := max(0, outer.Y+outer.Height-client.Y-client.Height)
+	w, h := client.Width, client.Height
+	f := nativeFrame{
+		{X: -left, Y: 0, Width: left, Height: h + bottom},
+		{X: w, Y: 0, Width: right, Height: h + bottom},
+		{X: 0, Y: h, Width: w, Height: bottom},
+	}
+	if w > 32 && bottom > 0 {
+		f[3] = mygo.Rectangle{X: 16, Y: 0, Width: w - 32, Height: bottom}
+	}
+	return f
+}
+
+func nativeInputFrame(w *mygo.Window) nativeFrame {
+	if !w.IsResizable() || w.IsMaximized() || w.IsFullScreen() {
+		return nativeFrame{}
+	}
+	return nativeFrameFor(w.Bounds(), w.ContentBounds())
+}
+
+// A DPI transition can preserve the content DIPs. Invalidate on native
+// geometry/state events so the cached silhouette can be reused immediately.
+func observeNativeInputFrame(w *mygo.Window) {
+	w.OnMove(w.Invalidate)
+	w.OnResize(w.Invalidate)
+	w.OnMaximize(w.Invalidate)
+	w.OnUnmaximize(w.Invalidate)
+	w.OnEnterFullScreen(w.Invalidate)
+	w.OnLeaveFullScreen(w.Invalidate)
+}
 
 var (
 	procDwmSetWindowAttribute = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
@@ -32,27 +78,46 @@ const (
 // keeps MyGo's caption buttons off the window from creation.
 func setNativeButtonsHidden(*mygo.Window, bool) {}
 
-// syncShapedWindowFrame removes the DWM border, rounded corners and drop shadow
-// around a shaped skin window, so only the transparent skin silhouette shows.
-// Classic keeps the native window frame.
+func syncSkinWindowAppearance(w *mygo.Window, shaped bool) {
+	material := mygo.VibrancySidebar
+	if shaped {
+		material = mygo.VibrancyNone
+	}
+	w.SetVibrancy(material)
+	syncShapedWindowFrame(w, shaped)
+}
+
+// Remove the DWM decorations around shaped skin windows. Classic keeps
+// the native frame; optional attributes have a best-effort fallback.
 func syncShapedWindowFrame(w *mygo.Window, shaped bool) {
 	hwnd := w.NativeHandle()
 	if hwnd == 0 || procDwmSetWindowAttribute.Find() != nil {
 		return
 	}
-	policy := int32(dwmNCRPUseWindowStyle)
+	policy := uint32(dwmNCRPUseWindowStyle)
 	border := dwmColorDefault
-	corner := int32(dwmWCPDefault)
+	corner := uint32(dwmWCPDefault)
 	if shaped {
 		policy = dwmNCRPDisabled
 		border = dwmColorNone
 		corner = dwmWCPDoNotRound
 	}
-	setDwmAttribute(hwnd, dwmwaNCRenderingPolicy, uintptr(unsafe.Pointer(&policy)))
-	setDwmAttribute(hwnd, dwmwaBorderColor, uintptr(unsafe.Pointer(&border)))
-	setDwmAttribute(hwnd, dwmwaWindowCornerPreference, uintptr(unsafe.Pointer(&corner)))
+	setDwmAttribute(hwnd, dwmwaNCRenderingPolicy, &policy, false)
+	setDwmAttribute(hwnd, dwmwaBorderColor, &border, true)
+	setDwmAttribute(hwnd, dwmwaWindowCornerPreference, &corner, true)
 }
 
-func setDwmAttribute(hwnd uintptr, attr uint32, value uintptr) {
-	procDwmSetWindowAttribute.Call(hwnd, uintptr(attr), value, 4)
+// Keep the pointer typed until the syscall expression, so the compiler
+// preserves its lifetime across the native call. DWM returns an HRESULT,
+// not GetLastError. Border and corner preferences are optional (Windows 11).
+func setDwmAttribute(hwnd uintptr, attr uint32, value *uint32, optional bool) {
+	hr, _, _ := procDwmSetWindowAttribute.Call(hwnd, uintptr(attr), uintptr(unsafe.Pointer(value)), unsafe.Sizeof(*value))
+	if reportDwmFailure(uint32(hr), optional) {
+		log.Printf("DwmSetWindowAttribute(%d) failed: HRESULT 0x%08x", attr, uint32(hr))
+	}
+}
+
+func reportDwmFailure(hr uint32, optional bool) bool {
+	// E_INVALIDARG/E_NOTIMPL: older Windows leaves optional attributes unchanged.
+	return int32(hr) < 0 && !(optional && (hr == 0x80070057 || hr == 0x80004001))
 }

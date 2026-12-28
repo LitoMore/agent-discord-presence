@@ -9,7 +9,7 @@ import (
 )
 
 func TestWindowsClassicCaption(t *testing.T) {
-	if runtime.GOOS != "windows" {
+	if !windowChrome.classicCaption {
 		t.Skip("Windows draws its own Classic controls")
 	}
 	a := skinFixture(classicSkin)
@@ -52,20 +52,55 @@ func TestWindowsClassicCaption(t *testing.T) {
 	}
 }
 
-func TestResizeFramePreservesSkinHoles(t *testing.T) {
-	shape := []mygo.Rectangle{{X: 20, Y: 30, Width: 400, Height: 260}}
-	in := skinInput{rects: appendResizeFrame(shape, mygo.Rectangle{X: 10, Y: 20, Width: 460, Height: 316}, mygo.Rectangle{X: 18, Y: 20, Width: 444, Height: 307})}
-	for _, p := range [][2]int{{-3, 100}, {446, 100}, {200, 309}, {200, 1}, {222, 150}} {
-		if !in.acceptsPoint(p[0], p[1]) {
-			t.Fatalf("resize frame or skin rejected %v", p)
+func TestNativeInputFrameChangesWithoutRebuildingSkin(t *testing.T) {
+	key := shapeKey{skin: pagerSkin, w: 444, h: 307}
+	in := skinInput{key: key, rects: []mygo.Rectangle{{X: 20, Y: 30, Width: 400, Height: 260}}}
+	normal := nativeFrame{{X: -8, Y: 0, Width: 8, Height: 315}}
+	// A second monitor/scale can change the frame without changing artwork DIPs.
+	scaled := nativeFrame{{X: -10, Y: 0, Width: 10, Height: 317}}
+	for _, tc := range []struct {
+		name                   string
+		frame                  nativeFrame
+		rebuilt, changed, edge bool
+		x                      int
+	}{
+		{"initial", normal, true, true, true, -8},
+		{"unchanged", normal, false, false, false, -8},
+		{"other monitor", scaled, false, true, true, -10},
+		{"maximized", nativeFrame{}, false, true, false, -10},
+		{"fullscreen", nativeFrame{}, false, false, false, -10},
+		{"restored", normal, false, true, true, -8},
+		{"new artwork", normal, true, true, true, -8},
+	} {
+		region, changed := in.regionFor(tc.frame, tc.rebuilt)
+		if changed != tc.changed {
+			t.Fatalf("%s: changed = %v, want %v", tc.name, changed, tc.changed)
+		}
+		if changed {
+			effective := skinInput{rects: region}
+			if effective.acceptsPoint(tc.x, 100) != tc.edge || !effective.acceptsPoint(50, 50) || effective.acceptsPoint(4, 4) {
+				t.Fatalf("%s: incorrect native edge or artwork input region", tc.name)
+			}
+		}
+		if in.key != key || len(in.rects) != 1 {
+			t.Fatalf("%s: altered artwork cache", tc.name)
 		}
 	}
-	for _, p := range [][2]int{{4, 4}, {440, 4}, {10, 100}} {
-		if in.acceptsPoint(p[0], p[1]) {
-			t.Fatalf("transparent skin hole blocked %v", p)
-		}
+	in.reset(nil)
+	if in.applied || in.frame != (nativeFrame{}) || in.rects != nil {
+		t.Fatal("leaked native frame cache after reset")
 	}
-	if len(shape) != 1 {
-		t.Fatal("changed pure skin mask")
+}
+
+func TestSkinChromeCapabilities(t *testing.T) {
+	var want skinChromeCapabilities
+	switch runtime.GOOS {
+	case "darwin":
+		want = skinChromeCapabilities{transparent: true, inputRegions: true, skinControls: true, switchNativeButtons: true}
+	case "windows":
+		want = skinChromeCapabilities{transparent: true, inputRegions: true, skinControls: true, hideNativeButtons: true, classicCaption: true}
+	}
+	if windowChrome != want {
+		t.Fatalf("unexpected native window capabilities: %+v, want %+v", windowChrome, want)
 	}
 }

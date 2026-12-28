@@ -4,6 +4,11 @@ package main
 
 import "github.com/egoist/mygo"
 
-func setNativeButtonsHidden(*mygo.Window, bool) {}
+// Other platforms retain the existing opaque/native-titlebar fallback until
+// their transparent window and input behavior are validated.
+var windowChrome = skinChromeCapabilities{}
 
-func syncShapedWindowFrame(*mygo.Window, bool) {}
+func setNativeButtonsHidden(*mygo.Window, bool)   {}
+func syncSkinWindowAppearance(*mygo.Window, bool) {}
+func nativeInputFrame(*mygo.Window) nativeFrame   { return nativeFrame{} }
+func observeNativeInputFrame(*mygo.Window)        {}

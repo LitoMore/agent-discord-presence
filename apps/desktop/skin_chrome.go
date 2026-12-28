@@ -1,17 +1,19 @@
 package main
 
 import (
-	"runtime"
-
 	"github.com/egoist/mygo/ui"
 )
 
-// MyGo supports native transparent windows and input regions on both systems.
-// Keep the existing native fallback on other platforms.
-func skinWindowChrome() bool { return runtime.GOOS == "darwin" || runtime.GOOS == "windows" }
+// Each native backend declares the capabilities it has been validated to use.
+// The layout and artwork need not know which OS implements them. In particular,
+// a transparent surface does not imply that the platform can shape its input.
+type skinChromeCapabilities struct {
+	transparent, inputRegions, skinControls                bool
+	hideNativeButtons, switchNativeButtons, classicCaption bool
+}
 
 func (a *nativeApp) syncWindowChrome(skinned bool) {
-	if runtime.GOOS != "darwin" || a.bridge.main == nil || skinned == a.nativeButtonsHidden {
+	if !windowChrome.switchNativeButtons || a.bridge.main == nil || skinned == a.nativeButtonsHidden {
 		return
 	}
 	setNativeButtonsHidden(a.bridge.main, skinned)
@@ -27,7 +29,7 @@ type chromeStyle struct {
 // Controls are located by each shell in its own coordinates. Keep the
 // macOS action order and accessible labels even on the tiny hardware keys.
 func (a *nativeApp) windowKeys(c *ui.Context, cx, cy, d, pitch float32) {
-	if !skinWindowChrome() {
+	if !windowChrome.skinControls {
 		return
 	}
 	style := chromeStyle{"#14282b", "#d4ffde", .5, true}
@@ -88,7 +90,7 @@ func (a *nativeApp) windowKeys(c *ui.Context, cx, cy, d, pitch float32) {
 // a conventional caption row too. The skin keys keep their original order
 // and behavior. Preserve the native title bar on macOS and Linux.
 func (a *nativeApp) classicTitleBar(c *ui.Context) {
-	if runtime.GOOS != "windows" {
+	if !windowChrome.classicCaption {
 		ui.Box(c).Height(44).Shrink(0).DragWindow()
 		return
 	}

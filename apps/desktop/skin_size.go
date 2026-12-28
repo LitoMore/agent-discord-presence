@@ -26,7 +26,7 @@ func windowSizeFor(name string) skinSize {
 	default:
 		return skinSize{1120, 820, 760, 620}
 	}
-	if !skinWindowChrome() {
+	if !windowChrome.skinControls {
 		size.height += 42
 		size.minHeight += 42
 	}

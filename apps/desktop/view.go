@@ -105,7 +105,7 @@ func (a *nativeApp) view(c *ui.Context) {
 		// Descendant buttons and scrollbar thumbs win the hit test before
 		// the parent drag handle. Plain artwork and labels move the window.
 		theme := *t
-		if skinWindowChrome() {
+		if windowChrome.transparent {
 			c.Root().Background(ui.Transparent)
 		} else {
 			c.Root().Background(t.Background)

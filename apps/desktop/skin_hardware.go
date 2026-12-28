@@ -57,7 +57,7 @@ func roundedHit(r float32) func(float32, float32, ui.Rect) bool {
 type centers [3][2]float32
 
 func (a *nativeApp) shellWindows(c *ui.Context, s shell, keys centers, d float32, ink ui.Color) {
-	if !skinWindowChrome() {
+	if !windowChrome.skinControls {
 		return
 	}
 	for i, pt := range keys {

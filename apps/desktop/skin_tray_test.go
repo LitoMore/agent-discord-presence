@@ -30,7 +30,7 @@ func TestTrayDevices(t *testing.T) {
 					if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > float32(w) || r.Y+r.H > float32(h) {
 						t.Fatalf("%s: invalid bounds %v", label, r)
 					}
-					if skinWindowChrome() && !a.trayInput.acceptsPoint(int(r.X+r.W/2), int(r.Y+r.H/2)) {
+					if windowChrome.inputRegions && !a.trayInput.acceptsPoint(int(r.X+r.W/2), int(r.Y+r.H/2)) {
 						t.Errorf("key outside input mask: %s", label)
 					}
 				}
@@ -76,7 +76,7 @@ func TestTrayDevices(t *testing.T) {
 }
 
 func TestTrayShapeIsIndependent(t *testing.T) {
-	if !skinWindowChrome() {
+	if !windowChrome.inputRegions {
 		t.Skip("shaped tray windows")
 	}
 	a := skinFixture(pagerSkin)

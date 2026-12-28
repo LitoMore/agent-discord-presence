@@ -5,7 +5,6 @@ import (
 	"image"
 	"image/draw"
 	"math"
-	"runtime"
 	"slices"
 
 	"github.com/egoist/mygo"
@@ -27,6 +26,8 @@ type skinInput struct {
 	key      shapeKey
 	building *inputShape
 	rects    []mygo.Rectangle
+	frame    nativeFrame
+	applied  bool
 	hidden   bool
 	popup    bool
 }
@@ -44,6 +45,8 @@ func (in *skinInput) reset(w *mygo.Window) {
 	in.key = shapeKey{}
 	in.rects = nil
 	in.building = nil
+	in.frame = nativeFrame{}
+	in.applied = false
 	if w != nil {
 		w.SetInputRegion(nil)
 	}
@@ -54,7 +57,7 @@ func (a *nativeApp) modalOpen() bool {
 }
 
 func (a *nativeApp) beginShape(w, h float32, pack *skinPack, bar ui.TitleBar) {
-	if !skinWindowChrome() || a.input.hidden || a.modalOpen() {
+	if !windowChrome.inputRegions || a.input.hidden || a.modalOpen() {
 		return
 	}
 	count := 0
@@ -66,7 +69,7 @@ func (a *nativeApp) beginShape(w, h float32, pack *skinPack, bar ui.TitleBar) {
 }
 
 func (in *skinInput) begin(key shapeKey) {
-	if !skinWindowChrome() || in.hidden || key == in.key {
+	if !windowChrome.inputRegions || in.hidden || key == in.key {
 		return
 	}
 	in.key = key
@@ -82,19 +85,27 @@ func (a *nativeApp) endShape() {
 }
 
 func (in *skinInput) apply(w *mygo.Window) {
-	if m := in.building; m != nil {
-		in.rects = m.rectangles()
+	rebuilt := in.building != nil
+	if rebuilt {
+		in.rects = in.building.rectangles()
 		in.building = nil
-		if w != nil {
-			region := in.rects
-			if runtime.GOOS == "windows" && w.IsResizable() && !w.IsMaximized() && !w.IsFullScreen() {
-				// The native sizing frame is outside the skin art. Do not let
-				// the shaped region make it impossible to resize the window.
-				region = appendResizeFrame(region, w.Bounds(), w.ContentBounds())
-			}
-			w.SetInputRegion(region)
-		}
 	}
+	if w == nil || in.hidden || in.key.skin == "" {
+		return
+	}
+	if region, changed := in.regionFor(nativeInputFrame(w), rebuilt); changed {
+		w.SetInputRegion(region)
+	}
+}
+
+// Recompose native hit testing even when the artwork has not changed:
+// monitor DPI, maximization and fullscreen can alter the sizing frame.
+func (in *skinInput) regionFor(frame nativeFrame, rebuilt bool) ([]mygo.Rectangle, bool) {
+	if in.applied && !rebuilt && frame == in.frame {
+		return nil, false
+	}
+	in.frame, in.applied = frame, true
+	return frame.appendTo(in.rects), true
 }
 
 type span struct{ lo, hi int }
@@ -236,25 +247,20 @@ func (m *inputShape) rectangles() []mygo.Rectangle {
 	return out
 }
 
-// Windows' left, right and bottom sizing frame is outside the client area.
-// Its hidden title bar has a thin native resize strip at the client top.
-// Keep the skin's transparent corners and interior holes click-through.
-func appendResizeFrame(region []mygo.Rectangle, outer, client mygo.Rectangle) []mygo.Rectangle {
-	if client.Width <= 0 || client.Height <= 0 {
+// A platform can add non-artwork input rectangles (for example, native
+// resize handles). The zero value adds nothing; a fixed array is comparable
+// and lets the native cache be checked without rebuilding the skin.
+type nativeFrame [4]mygo.Rectangle
+
+func (f nativeFrame) appendTo(region []mygo.Rectangle) []mygo.Rectangle {
+	if f == (nativeFrame{}) {
 		return region
 	}
-	left := max(0, client.X-outer.X)
-	right := max(0, outer.X+outer.Width-client.X-client.Width)
-	bottom := max(0, outer.Y+outer.Height-client.Y-client.Height)
-	w, h := client.Width, client.Height
 	region = slices.Clone(region)
-	region = append(region,
-		mygo.Rectangle{X: -left, Y: 0, Width: left, Height: h + bottom},
-		mygo.Rectangle{X: w, Y: 0, Width: right, Height: h + bottom},
-		mygo.Rectangle{X: 0, Y: h, Width: w, Height: bottom},
-	)
-	if w > 32 && bottom > 0 {
-		region = append(region, mygo.Rectangle{X: 16, Y: 0, Width: w - 32, Height: bottom})
+	for _, r := range f {
+		if r.Width > 0 && r.Height > 0 {
+			region = append(region, r)
+		}
 	}
 	return region
 }

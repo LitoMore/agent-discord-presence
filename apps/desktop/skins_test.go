@@ -283,7 +283,7 @@ func (in *skinInput) acceptsPoint(x, y int) bool {
 }
 
 func TestSkinWindowRegions(t *testing.T) {
-	if !skinWindowChrome() {
+	if !windowChrome.inputRegions {
 		t.Skip("shaped skin windows")
 	}
 	cases := map[string][][2]int{
@@ -347,7 +347,7 @@ func TestSkinWindowRegions(t *testing.T) {
 // Centers measured on the 760 × 620 render. These must stay on the
 // physical keys even if the title bar or the layout insets change.
 func TestSkinKeyRegistration(t *testing.T) {
-	if !skinWindowChrome() {
+	if !windowChrome.skinControls {
 		t.Skip("custom skin window keys")
 	}
 	for _, tc := range []struct {
