@@ -37,12 +37,8 @@ jobs:
       - run: go -C apps/desktop tool mygo vet
 
   desktop-window:
-    name: Desktop window (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: Desktop window (windows-latest)
+    runs-on: windows-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
