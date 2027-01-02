@@ -4,15 +4,38 @@ import (
 	"github.com/egoist/mygo"
 )
 
-// Window dimensions are in screen points. The expanded panels share
-// Classic's size slot. Each compact device remembers a separate size.
+// Compact windows, the Default settings window and the device editors
+// remember separate bounds. Neither editor key is a valid skin name.
+const (
+	expandedMode      = ""
+	defaultEditorMode = "\x00default-editor"
+)
+
 type skinSize struct {
 	width, height, minWidth, minHeight int
+}
+
+// AppKit buttons sit in the card header. Keep a separate title row
+// for the Windows caption and Linux desktop-specific button layouts.
+func cardCaptionHeight() int {
+	if windowChrome.defaultCaption {
+		return 44
+	}
+	if !windowChrome.skinControls {
+		return 52
+	}
+	return 0
 }
 
 func windowSizeFor(name string) skinSize {
 	var size skinSize
 	switch name {
+	case defaultEditorMode:
+		caption := cardCaptionHeight()
+		return skinSize{660, 680 + caption, 612, 600 + caption}
+	case defaultSkin:
+		height := 228 + cardCaptionHeight()
+		return skinSize{444, height, 408, height}
 	case pagerSkin:
 		size = skinSize{460, 316, 436, 300}
 	case laserSkin:
@@ -39,7 +62,10 @@ func (a *nativeApp) windowMode() string {
 	if a.page == "Overview" {
 		return a.validSkin(a.prefs.Skin)
 	}
-	return classicSkin
+	if a.validSkin(a.prefs.Skin) == defaultSkin {
+		return defaultEditorMode
+	}
+	return expandedMode
 }
 
 // Keep the center on the current monitor, including when opening settings
@@ -70,7 +96,7 @@ func (a *nativeApp) resizeForSkin() {
 			return
 		}
 		old := w.Bounds()
-		if a.sizedFor != "" && !w.IsMaximized() {
+		if !w.IsMaximized() {
 			if a.windowSizes == nil {
 				a.windowSizes = make(map[string]skinSize)
 			}

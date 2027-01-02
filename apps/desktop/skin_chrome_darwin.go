@@ -24,7 +24,7 @@ func syncSkinWindowAppearance(w *mygo.Window, shaped bool) {
 }
 
 // MyGo's HideWindowButtons option only applies at creation. Keep AppKit's
-// actual controls only on Classic.
+// actual controls only on Default.
 func setNativeButtonsHidden(w *mygo.Window, hidden bool) {
 	ns := objc.ID(w.NativeHandle())
 	if ns == 0 {
@@ -38,4 +38,4 @@ func setNativeButtonsHidden(w *mygo.Window, hidden bool) {
 	}
 }
 
-func classicCaptionTopInset(*mygo.Window) float32 { return 0 }
+func defaultCaptionTopInset(*mygo.Window) float32 { return 0 }

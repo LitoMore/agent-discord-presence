@@ -12,7 +12,7 @@ import (
 
 var windowChrome = skinChromeCapabilities{
 	transparent: true, inputRegions: true, skinControls: true,
-	hideNativeButtons: true, classicCaption: true,
+	hideNativeButtons: true, defaultCaption: true,
 }
 
 // Windows' left, right and bottom sizing frame is outside the client area.
@@ -105,7 +105,7 @@ func observeNativeInputFrame(w *mygo.Window, in *skinInput) {
 // DPI. It owns an actual child HWND above the UI; drawing over it does
 // not make the caption buttons clickable. Allow a pixel beyond the edge,
 // rounding up into DIPs so native hit-test and UI never overlap.
-func classicCaptionTopInset(w *mygo.Window) float32 {
+func defaultCaptionTopInset(w *mygo.Window) float32 {
 	if w != nil && (!w.IsResizable() || w.IsMaximized() || w.IsFullScreen()) {
 		return 0
 	}
@@ -184,7 +184,7 @@ func syncSkinWindowAppearance(w *mygo.Window, shaped bool) {
 	syncShapedWindowFrame(w, shaped)
 }
 
-// Remove the DWM decorations around shaped skin windows. Classic keeps
+// Remove the DWM decorations around shaped skin windows. Default keeps
 // the native frame; optional attributes have a best-effort fallback.
 func syncShapedWindowFrame(w *mygo.Window, shaped bool) {
 	hwnd := w.NativeHandle()

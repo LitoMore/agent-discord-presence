@@ -105,15 +105,15 @@ func TestTrayShapeIsIndependent(t *testing.T) {
 			t.Errorf("%s: cutout intercepts pointer", tc.skin)
 		}
 	}
-	a.prefs.Skin = classicSkin
+	a.prefs.Skin = defaultSkin
 	tray.Frame()
 	if a.trayInput.rects != nil {
-		t.Fatal("Classic retained a shaped input region")
+		t.Fatal("Default retained a shaped input region")
 	}
 }
 
 func TestTrayFirstFrame(t *testing.T) {
-	a := skinFixture(classicSkin)
+	a := skinFixture(defaultSkin)
 	area := mygo.Rectangle{X: 16, Y: 30, Width: 1200, Height: 800}
 	anchor := mygo.Rectangle{X: 1180, Width: 30, Height: 30}
 	seen := map[trayStyle]bool{}
@@ -136,7 +136,7 @@ func TestTrayFirstFrame(t *testing.T) {
 }
 
 func TestTrayStyleReuse(t *testing.T) {
-	a := skinFixture(classicSkin)
+	a := skinFixture(defaultSkin)
 	initial := a.trayStyle()
 	a.prefs.MenuBarIcon = pagerSkin
 	if a.trayStyle() != initial {
@@ -144,7 +144,7 @@ func TestTrayStyleReuse(t *testing.T) {
 	}
 	a.prefs.AppIcon = pagerSkin
 	if a.trayStyle() == initial {
-		t.Error("Classic would show the previous app badge")
+		t.Error("Default would show the previous app badge")
 	}
 	a.prefs.Skin = pagerSkin
 	pager := a.trayStyle()

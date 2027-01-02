@@ -8,21 +8,21 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func TestWindowsClassicCaption(t *testing.T) {
-	if !windowChrome.classicCaption {
-		t.Skip("Windows draws its own Classic controls")
+func TestWindowsDefaultCaption(t *testing.T) {
+	if !windowChrome.defaultCaption {
+		t.Skip("Windows draws its own Default controls")
 	}
-	a := skinFixture(classicSkin)
+	a := skinFixture(defaultSkin)
 	a.prefs.Language = languageEnglish
 	tt := ui.NewTester(a.view, 1120, 820)
 	for _, label := range []string{"Minimize window", "Maximize window", "Close window"} {
 		r, ok := tt.Find(label)
-		if !ok || r.Y < classicCaptionTopInset(nil) || r.Y+r.H > 44 || r.X < 980 {
-			t.Fatalf("Classic caption %s: %v present=%v", label, r, ok)
+		if !ok || r.Y < defaultCaptionTopInset(nil) || r.Y+r.H > 44 || r.X < 980 {
+			t.Fatalf("Default caption %s: %v present=%v", label, r, ok)
 		}
 	}
 	if a.input.rects != nil {
-		t.Fatal("Classic has a shaped input region")
+		t.Fatal("Default has a shaped input region")
 	}
 	a.prefs.Skin = pagerSkin
 	a.applySkin()
@@ -38,19 +38,19 @@ func TestWindowsClassicCaption(t *testing.T) {
 			t.Fatalf("skin key %s: %v present=%v", label, r, ok)
 		}
 	}
-	// The user opens the skin dialog with Ctrl+K and chooses Classic.
+	// The user opens the skin dialog with Ctrl+K and chooses Default.
 	tt.Key(ui.Cmd, ui.KeyK)
-	if err := tt.Click(classicSkin); err != nil {
+	if err := tt.Click(defaultSkin); err != nil {
 		t.Fatal(err)
 	}
 	tt.SetSize(1120, 820)
 	tt.Frame()
-	if a.input.rects != nil || !tt.HasText("Overview") {
-		t.Fatal("Classic after skin switch")
+	if a.input.rects != nil || !tt.HasText("Codex") {
+		t.Fatal("Default after skin switch")
 	}
 	for _, label := range []string{"Minimize window", "Maximize window", "Close window"} {
 		if _, ok := tt.Find(label); !ok {
-			t.Fatal("missing Classic key", label)
+			t.Fatal("missing Default key", label)
 		}
 	}
 }
@@ -101,29 +101,29 @@ func TestSkinChromeCapabilities(t *testing.T) {
 	case "darwin":
 		want = skinChromeCapabilities{transparent: true, inputRegions: true, skinControls: true, switchNativeButtons: true}
 	case "windows":
-		want = skinChromeCapabilities{transparent: true, inputRegions: true, skinControls: true, hideNativeButtons: true, classicCaption: true}
+		want = skinChromeCapabilities{transparent: true, inputRegions: true, skinControls: true, hideNativeButtons: true, defaultCaption: true}
 	}
 	if windowChrome != want {
 		t.Fatalf("unexpected native window capabilities: %+v, want %+v", windowChrome, want)
 	}
 }
 
-type fakeClassicWindow struct {
+type fakeDefaultWindow struct {
 	fullscreen, maximized    bool
 	exitCalls, maximizeCalls int
 }
 
-func (w *fakeClassicWindow) IsFullScreen() bool { return w.fullscreen }
-func (w *fakeClassicWindow) SetFullScreen(v bool) {
+func (w *fakeDefaultWindow) IsFullScreen() bool { return w.fullscreen }
+func (w *fakeDefaultWindow) SetFullScreen(v bool) {
 	w.fullscreen = v
 	w.exitCalls++
 }
-func (w *fakeClassicWindow) ToggleMaximize() {
+func (w *fakeDefaultWindow) ToggleMaximize() {
 	w.maximized = !w.maximized
 	w.maximizeCalls++
 }
 
-func TestClassicCaptionFullScreenRestore(t *testing.T) {
+func TestDefaultCaptionFullScreenRestore(t *testing.T) {
 	for _, tc := range []struct {
 		fullscreen, maximized    bool
 		label                    string
@@ -135,16 +135,16 @@ func TestClassicCaptionFullScreenRestore(t *testing.T) {
 		{true, false, "Restore window", false, false, 1, 0},
 		{true, true, "Restore window", false, true, 1, 0},
 	} {
-		w := &fakeClassicWindow{fullscreen: tc.fullscreen, maximized: tc.maximized}
-		label, icon, snap := classicCaptionState(w.fullscreen, w.maximized)
-		wantIcon := classicMaximizeIcon
+		w := &fakeDefaultWindow{fullscreen: tc.fullscreen, maximized: tc.maximized}
+		label, icon, snap := defaultCaptionState(w.fullscreen, w.maximized)
+		wantIcon := defaultMaximizeIcon
 		if tc.fullscreen || tc.maximized {
-			wantIcon = classicRestoreIcon
+			wantIcon = defaultRestoreIcon
 		}
 		if label != tc.label || icon != wantIcon || snap != tc.snap {
 			t.Fatalf("caption for fullscreen=%v, maximized=%v: %s snap=%v", tc.fullscreen, tc.maximized, label, snap)
 		}
-		toggleClassicMaximize(w)
+		toggleDefaultMaximize(w)
 		if w.fullscreen || w.maximized != tc.wantMaximized || w.exitCalls != tc.exitCalls || w.maximizeCalls != tc.maximizeCalls {
 			t.Fatalf("wrong restore transition from fullscreen=%v, maximized=%v: %+v", tc.fullscreen, tc.maximized, w)
 		}

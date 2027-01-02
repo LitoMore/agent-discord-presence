@@ -44,7 +44,7 @@ func TestDwmAttributeFailure(t *testing.T) {
 	}
 }
 
-func TestClassicCaptionInsetClearsNativeResizeStrip(t *testing.T) {
+func TestDefaultCaptionInsetClearsNativeResizeStrip(t *testing.T) {
 	for _, tc := range []struct {
 		dpi, border int
 		want        float32

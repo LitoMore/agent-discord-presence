@@ -34,6 +34,18 @@ func (a *nativeApp) skinDialogs(c *ui.Context) {
 	if !a.toolsOpen && !a.sessionsOpen {
 		return
 	}
+	if a.prefs.Skin == defaultSkin {
+		if a.toolsOpen {
+			a.cardDialog(c.Key("skins"), &a.toolsOpen, a.t("Skins & settings"), func(w, h float32) {
+				a.skinGrid(c, w, h-90, min(50, (h-102)/4), 4)
+				ui.Spacer(c)
+				ui.Box(c).Height(44).Justify(ui.Center).Children(func() { a.skinPageButtons(c) })
+			})
+		} else {
+			a.defaultSessions(c)
+		}
+		return
+	}
 	// Modal has a five-unit outer margin and five units of inner padding.
 	w, h := c.Size()
 	w, h = w-c.Theme().Space(20), h-c.Theme().Space(20)
@@ -43,56 +55,23 @@ func (a *nativeApp) skinDialogs(c *ui.Context) {
 	}
 	if a.toolsOpen {
 		width := min(w, 490)
-		cell := (width - 16) / 2
-		if ui.Modal(c.Key("skins"), &a.toolsOpen, func() {
+		if a.appModal(c.Key("skins"), &a.toolsOpen, func() {
 			ui.Column(c).Width(width).Gap(gap).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(9).Children(func() {
 					a.skinBadge(c, 25)
 					ui.Text(c, a.t("Skins & settings")).FontWeight(670).FontSize(18).Grow(1)
 					ui.Button(c, a.t("Done")).OnClick(func() { a.toolsOpen = false })
 				})
-				names := append(slices.Clone(skins), slices.Sorted(maps.Keys(a.userSkins))...)
-				rows := float32((len(names) + 1) / 2)
-				ui.Scroll(c).Height(min(374, h-64-3*gap, rows*(rowHeight+6)-6)).Children(func() {
-					ui.Column(c).Gap(6).Children(func() {
-						for pair := range slices.Chunk(names, 2) {
-							ui.Row(c).Gap(10).Children(func() {
-								for _, name := range pair {
-									b := ui.ButtonBase(c.Key(name)).Width(cell).Height(rowHeight).Label(a.t(name)).Radius(11).Padding(0, 8).Gap(6).AlignItems(ui.Center)
-									t := c.Theme()
-									if b.Hovered() {
-										b.Background(t.SurfaceHover)
-									} else {
-										b.Background(t.Surface)
-									}
-									if name == a.prefs.Skin {
-										b.Background(t.Accent.Alpha(.12)).Border(1, t.Accent)
-									}
-									b.Children(func() {
-										a.swatch(c, name, min(48, rowHeight, cell*.22))
-										ui.Text(c, a.t(name)).FontWeight(550).FontSize(13).Grow(1).SingleLine()
-										if name == a.prefs.Skin {
-											dot(c, t.Accent)
-										}
-									}).OnClick(func() { a.prefs.Skin = name; a.applySkin(); a.savePreferences() })
-								}
-							})
-						}
-					})
-				})
+				a.skinGrid(c, width, h-64-3*gap, rowHeight, 6)
 				ui.Divider(c)
-				ui.Row(c).Gap(6).Children(func() {
-					for _, page := range panelPages[1:] {
-						ui.Button(c.Key(page), a.t(page)).Grow(1).Padding(6, 5).FontSize(12).OnClick(func() { a.openPage(page) })
-					}
-				})
+				a.skinPageButtons(c)
 			})
 		}).Dismissed() {
 			a.toolsOpen = false
 		}
 	}
 	if a.sessionsOpen {
-		if ui.Modal(c.Key("sessions"), &a.sessionsOpen, func() {
+		if a.appModal(c.Key("sessions"), &a.sessionsOpen, func() {
 			ui.Column(c).Width(min(w, 380)).Height(min(h, 395)).Gap(gap).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, a.t("Choose a session")).FontWeight(650).FontSize(18).Grow(1)
@@ -107,11 +86,52 @@ func (a *nativeApp) skinDialogs(c *ui.Context) {
 	}
 }
 
+func (a *nativeApp) skinGrid(c *ui.Context, width, height, rowHeight, gap float32) {
+	cell := (width - 16) / 2
+	names := append(slices.Clone(skins), slices.Sorted(maps.Keys(a.userSkins))...)
+	rows := float32((len(names) + 1) / 2)
+	ui.Scroll(c).Height(min(374, height, rows*(rowHeight+gap)-gap)).Children(func() {
+		ui.Column(c).Gap(gap).Children(func() {
+			for pair := range slices.Chunk(names, 2) {
+				ui.Row(c).Gap(10).Children(func() {
+					for _, name := range pair {
+						b := ui.ButtonBase(c.Key(name)).Width(cell).Height(rowHeight).Label(a.t(name)).Tooltip(a.t(name)).Cursor(ui.CursorPointer).Radius(11).Padding(0, 8).Gap(6).AlignItems(ui.Center)
+						t := c.Theme()
+						if b.Hovered() {
+							b.Background(t.SurfaceHover)
+						} else {
+							b.Background(t.Surface)
+						}
+						if name == a.prefs.Skin {
+							b.Background(t.Accent.Alpha(.12)).Border(1, t.Accent)
+						}
+						b.Children(func() {
+							a.swatch(c, name, min(48, rowHeight, cell*.22))
+							ui.Text(c, a.t(name)).FontWeight(550).FontSize(13).Grow(1).SingleLine()
+							if name == a.prefs.Skin {
+								dot(c, t.Accent)
+							}
+						}).OnClick(func() { a.prefs.Skin = name; a.applySkin(); a.savePreferences() })
+					}
+				})
+			}
+		})
+	})
+}
+
+func (a *nativeApp) skinPageButtons(c *ui.Context) {
+	ui.Row(c).Gap(6).Children(func() {
+		for _, page := range panelPages[1:] {
+			ui.Button(c.Key(page), a.t(page)).Grow(1).Padding(6, 5).FontSize(12).OnClick(func() { a.openPage(page) })
+		}
+	})
+}
+
 // The picker only decodes the 112×82 previews. Opening it never loads
 // all full-size shells or another user's external artwork.
 var skinPreviews = sync.OnceValue(func() map[string]*ui.Bitmap {
-	previews := map[string]*ui.Bitmap{classicSkin: presenceLogo}
-	for _, name := range skins[1:] {
+	previews := make(map[string]*ui.Bitmap, len(skins))
+	for _, name := range skins {
 		previews[name] = mustBitmap("skins/thumbs/" + name + ".webp")
 	}
 	return previews

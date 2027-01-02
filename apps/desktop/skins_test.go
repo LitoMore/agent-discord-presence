@@ -57,11 +57,12 @@ func TestSkinLayouts(t *testing.T) {
 }
 func TestSkinStartupDefaults(t *testing.T) {
 	for _, tc := range []struct{ name, saved, skin, appIcon, menuIcon string }{
-		{"first launch", "", pagerSkin, pagerSkin, pagerSkin},
-		{"legacy", `{"language":"zh-CN"}`, pagerSkin, pagerSkin, pagerSkin},
-		{"unset", `{"skin":""}`, pagerSkin, pagerSkin, pagerSkin},
-		{"explicit Classic", `{"skin":"Classic"}`, classicSkin, classicSkin, classicSkin},
-		{"independent icons", `{"skin":"Laser pop","appIcon":"Orbital radio","menuBarIcon":"Classic"}`, laserSkin, orbitSkin, classicSkin},
+		{"first launch", "", defaultSkin, defaultSkin, defaultSkin},
+		{"legacy", `{"language":"zh-CN"}`, defaultSkin, defaultSkin, defaultSkin},
+		{"unset", `{"skin":""}`, defaultSkin, defaultSkin, defaultSkin},
+		{"explicit pager", `{"skin":"Pocket pager"}`, pagerSkin, pagerSkin, pagerSkin},
+		{"explicit Classic", `{"skin":"Classic"}`, defaultSkin, defaultSkin, defaultSkin},
+		{"independent icons", `{"skin":"Laser pop","appIcon":"Orbital radio","menuBarIcon":"Classic"}`, laserSkin, orbitSkin, defaultSkin},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newNativeApp(&Desktop{})
@@ -84,7 +85,12 @@ func TestSkinSwitch(t *testing.T) {
 	a.prefsPath = filepath.Join(t.TempDir(), "appearance.json")
 	a.dispatch = func(map[string]any, string) { t.Fatal("skin change sent a service request") }
 	tt := ui.NewTester(a.view, 1120, 820)
-	chooseOption(t, tt, "Window skin", orbitSkin)
+	if err := tt.Click("Skins & settings"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click(orbitSkin); err != nil {
+		t.Fatal(err)
+	}
 	restored := newNativeApp(&Desktop{})
 	restored.prefsPath = a.prefsPath
 	restored.loadPreferences()
@@ -94,11 +100,11 @@ func TestSkinSwitch(t *testing.T) {
 	if err := tt.Click("Skins & settings"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click(classicSkin); err != nil {
+	if err := tt.Click(defaultSkin); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.HasText("Overview") {
-		t.Fatal("could not return to classic view")
+	if !tt.HasText("Designing the desktop app") {
+		t.Fatal("could not return to Default")
 	}
 }
 
@@ -160,6 +166,9 @@ func TestSkinFileDiscoveryAndFallback(t *testing.T) {
 		t.Fatal(a.skinWarning, len(a.userSkins))
 	}
 	tt := ui.NewTester(a.view, 1120, 820)
+	if err := tt.Click("Preferences"); err != nil {
+		t.Fatal(err)
+	}
 	if err := tt.Click("Window skin"); err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +188,7 @@ func TestSkinFileDiscoveryAndFallback(t *testing.T) {
 	}
 	write("Amber.json", "{}")
 	a.loadPreferences()
-	if a.prefs.Skin != classicSkin {
+	if a.prefs.Skin != defaultSkin {
 		t.Fatal("invalid skin was not reset")
 	}
 }
@@ -210,7 +219,7 @@ func TestSkinInvalidPacks(t *testing.T) {
 }
 
 func TestSkinExternalExampleAndArtwork(t *testing.T) {
-	a := skinFixture(classicSkin)
+	a := skinFixture(defaultSkin)
 	a.prefsPath = filepath.Join(t.TempDir(), "appearance.json")
 	if err := os.Mkdir(a.skinDir(), 0700); err != nil {
 		t.Fatal(err)
@@ -238,8 +247,8 @@ func TestSkinExternalExampleAndArtwork(t *testing.T) {
 	}
 	a.reloadPacks()
 	a.applySkin()
-	if a.prefs.Skin != classicSkin || a.skinWarning == "" {
-		t.Fatal("missing PNG should fall back to Classic")
+	if a.prefs.Skin != defaultSkin || a.skinWarning == "" {
+		t.Fatal("missing PNG should fall back to Default")
 	}
 	if err = os.WriteFile(filepath.Join(a.skinDir(), "test.png"), mustIconData("agents/codex-color.png"), 0600); err != nil {
 		t.Fatal(err)
@@ -250,7 +259,7 @@ func TestSkinExternalExampleAndArtwork(t *testing.T) {
 	if a.skinImage == nil || a.skinWarning != "" {
 		t.Fatal(a.skinWarning)
 	}
-	a.prefs.Skin = classicSkin
+	a.prefs.Skin = defaultSkin
 	a.applySkin()
 	if a.skinImage != nil {
 		t.Fatal("custom artwork not released")
@@ -566,10 +575,10 @@ func TestSkinPagerOffline(t *testing.T) {
 }
 
 func TestSkinPickerShortcut(t *testing.T) {
-	a := skinFixture(classicSkin)
+	a := skinFixture(defaultSkin)
 	a.prefsPath = filepath.Join(t.TempDir(), "appearance.json")
 	tt := ui.NewTester(a.view, 760, 620)
-	for _, skin := range []string{pagerSkin, canopySkin, laserSkin, classicSkin} {
+	for _, skin := range []string{pagerSkin, canopySkin, laserSkin, defaultSkin} {
 		tt.Key(ui.Cmd, ui.KeyK)
 		if !a.toolsOpen {
 			t.Fatalf("no picker over %s", a.prefs.Skin)

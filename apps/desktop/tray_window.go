@@ -17,7 +17,7 @@ type trayStyle struct {
 func (a *nativeApp) trayStyle() trayStyle {
 	name := a.validSkin(a.prefs.Skin)
 	style := trayStyle{skin: name, markRevision: a.markRevision, theme: a.prefs.Theme, language: a.prefs.Language, pack: a.userSkins[name]}
-	if name == classicSkin {
+	if name == defaultSkin {
 		style.badge = a.selectedIcon(appIcon)
 	}
 	return style

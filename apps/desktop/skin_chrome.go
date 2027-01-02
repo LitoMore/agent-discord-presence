@@ -9,7 +9,7 @@ import (
 // a transparent surface does not imply that the platform can shape its input.
 type skinChromeCapabilities struct {
 	transparent, inputRegions, skinControls                bool
-	hideNativeButtons, switchNativeButtons, classicCaption bool
+	hideNativeButtons, switchNativeButtons, defaultCaption bool
 }
 
 func (a *nativeApp) syncWindowChrome(skinned bool) {
@@ -86,24 +86,24 @@ func (a *nativeApp) windowKeys(c *ui.Context, cx, cy, d, pitch float32) {
 	}
 }
 
-// Windows hides MyGo's caption buttons at window creation, so Classic needs
+// Windows hides MyGo's caption buttons at window creation, so Default needs
 // a conventional caption row too. The skin keys keep their original order
 // and behavior. Preserve the native title bar on macOS and Linux.
-func (a *nativeApp) classicTitleBar(c *ui.Context) {
-	if !windowChrome.classicCaption {
+func (a *nativeApp) defaultTitleBar(c *ui.Context) {
+	if !windowChrome.defaultCaption {
 		ui.Box(c).Height(44).Shrink(0).DragWindow()
 		return
 	}
 	w := a.bridge.main
 	fullscreen := w != nil && w.IsFullScreen()
 	maximized := w != nil && w.IsMaximized()
-	maximizeLabel, maximizeIcon, snap := classicCaptionState(fullscreen, maximized)
-	top := classicCaptionTopInset(w)
+	maximizeLabel, maximizeIcon, snap := defaultCaptionState(fullscreen, maximized)
+	top := defaultCaptionTopInset(w)
 	t := c.Theme()
 	ui.Row(c).Height(max(44, top+32)).Padding(top, 0, 0, 0).Shrink(0).AlignItems(ui.Start).DragWindow().Children(func() {
 		ui.Spacer(c)
 		for i, label := range []string{"Minimize window", maximizeLabel, "Close window"} {
-			b := ui.ButtonBase(c.Key("classic-window-"+label)).Size(46, 32).Center().Label(a.t(label)).Tooltip(a.t(label))
+			b := ui.ButtonBase(c.Key("default-window-"+label)).Size(46, 32).Center().Label(a.t(label)).Tooltip(a.t(label))
 			ink := t.Text
 			if b.Hovered() {
 				if i == 2 {
@@ -124,7 +124,7 @@ func (a *nativeApp) classicTitleBar(c *ui.Context) {
 					case 0:
 						w.Minimize()
 					case 1:
-						toggleClassicMaximize(w)
+						toggleDefaultMaximize(w)
 					case 2:
 						w.Close()
 					}
@@ -136,20 +136,20 @@ func (a *nativeApp) classicTitleBar(c *ui.Context) {
 
 // Full screen has its own restore state. MyGo's native snap overlay is
 // hidden in fullscreen; only mark the ordinary maximize/restore button.
-func classicCaptionState(fullscreen, maximized bool) (string, *ui.SVG, bool) {
+func defaultCaptionState(fullscreen, maximized bool) (string, *ui.SVG, bool) {
 	if fullscreen || maximized {
-		return "Restore window", classicRestoreIcon, !fullscreen
+		return "Restore window", defaultRestoreIcon, !fullscreen
 	}
-	return "Maximize window", classicMaximizeIcon, true
+	return "Maximize window", defaultMaximizeIcon, true
 }
 
-type classicMaximizeWindow interface {
+type defaultMaximizeWindow interface {
 	IsFullScreen() bool
 	SetFullScreen(bool)
 	ToggleMaximize()
 }
 
-func toggleClassicMaximize(w classicMaximizeWindow) {
+func toggleDefaultMaximize(w defaultMaximizeWindow) {
 	if w.IsFullScreen() {
 		w.SetFullScreen(false)
 		return
@@ -157,8 +157,8 @@ func toggleClassicMaximize(w classicMaximizeWindow) {
 	w.ToggleMaximize()
 }
 
-var classicMaximizeIcon = symbol("M3 3H21V21H3ZM5 5V19H19V5Z")
-var classicRestoreIcon = symbol("M7 2H22V17H19V5H7ZM2 7H17V22H2ZM4 9V20H15V9Z")
+var defaultMaximizeIcon = symbol("M3 3H21V21H3ZM5 5V19H19V5Z")
+var defaultRestoreIcon = symbol("M7 2H22V17H19V5H7ZM2 7H17V22H2ZM4 9V20H15V9Z")
 
 var windowLabels = [...]string{"Close window", "Minimize window", "Toggle full screen"}
 

@@ -87,7 +87,7 @@ func stockIcons(stem string) [2]func() *desktopIcon {
 }
 
 var builtInIcons = map[string][2]func() *desktopIcon{
-	classicSkin: {
+	defaultSkin: {
 		sync.OnceValue(func() *desktopIcon { return &desktopIcon{preview: presenceLogo, png: func() []byte { return nil }} }),
 		sync.OnceValue(func() *desktopIcon { return menuArtwork(mustVector("brand/tray.svg").Image(32, 32, color.Black)) }),
 	},
@@ -157,7 +157,7 @@ func (a *nativeApp) iconName(kind iconKind) string {
 	if a.hasIcon(a.prefs.Skin, kind) {
 		return a.prefs.Skin
 	}
-	return classicSkin
+	return defaultSkin
 }
 
 func (a *nativeApp) iconFrom(name string, kind iconKind) *desktopIcon {

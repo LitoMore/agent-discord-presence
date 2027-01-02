@@ -344,7 +344,7 @@ func (a *nativeApp) reloadPacks() {
 			continue
 		}
 		p, err := loadPack(root, name)
-		if err == nil && (slices.Contains(skins, p.Name) || a.userSkins[p.Name] != nil) {
+		if err == nil && (slices.Contains(skins, currentSkinName(p.Name)) || a.userSkins[p.Name] != nil) {
 			err = fmt.Errorf("duplicate name %q", p.Name)
 		}
 		if err != nil {
@@ -365,8 +365,11 @@ func (a *nativeApp) reloadPacks() {
 }
 
 func (a *nativeApp) skinSettings(c *ui.Context) {
-	ui.Row(c).Gap(10).Margin(0, 0, 10, 0).Children(func() {
+	ui.Row(c).Gap(10).AlignItems(ui.Center).Margin(0, 0, 10, 0).Children(func() {
 		a.skinPicker(c)
+		if a.prefs.Skin == defaultSkin {
+			ui.Spacer(c)
+		}
 		ui.Button(c, a.t("Skin folder")).Disabled(a.skinDir() == "").OnClick(func() {
 			dir := a.skinDir()
 			err := os.MkdirAll(dir, 0700)

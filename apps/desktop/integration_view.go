@@ -181,14 +181,32 @@ func (a *nativeApp) scenarioChoices(c *ui.Context) {
 		ui.Text(c, a.t("When should Presence update?")).FontSize(13).FontWeight(600)
 		muted(c, a.t("Choose what you want to happen. The required event combinations are selected automatically."))
 		for _, scenario := range p.Scenarios {
-			ui.Column(c.Key(scenario.ID)).Gap(5).Padding(12, 14).Border(1, c.Theme().Border).Radius(8).Children(func() {
+			group := ui.Column(c.Key(scenario.ID)).Gap(5).Padding(12, 14)
+			indent := float32(24)
+			if a.prefs.Skin == defaultSkin {
+				group.Background(c.Theme().Surface).Radius(12)
+				indent = 0
+			} else {
+				group.Border(1, c.Theme().Border).Radius(8)
+			}
+			group.Children(func() {
 				enabled := scenarioEnabled(scenario, a.setupSelected, a.setupTriggers)
-				if ui.Checkbox(c, &enabled, a.t(scenario.Label)).FontSize(12).Disabled(a.busy).Changed() {
+				var changed bool
+				if a.prefs.Skin == defaultSkin {
+					ui.Column(c).Disabled(a.busy).Children(func() {
+						changed = a.settingSwitch(c, scenario.Label, &enabled)
+					})
+				} else {
+					changed = ui.Checkbox(c, &enabled, a.t(scenario.Label)).FontSize(12).Disabled(a.busy).Changed()
+				}
+				if changed {
 					toggleScenario(p, a.setupSelected, a.setupTriggers, scenario, enabled)
 					a.setupChanged()
 				}
-				ui.Column(c).Padding(0, 0, 0, 24).Gap(4).Children(func() {
-					muted(c, a.t(scenario.Description))
+				ui.Column(c).Padding(0, 0, 0, indent).Gap(4).Children(func() {
+					if scenario.Description != "" {
+						muted(c, a.t(scenario.Description))
+					}
 					muted(c, a.t("Events: %s", strings.Join(scenario.Events, ", "))).FontSize(10)
 					if enabled && !scenarioComplete(scenario, a.setupSelected) {
 						ui.Text(c, a.t("Some required events are disabled in Advanced. This scenario may not update.")).FontSize(11).TextColor(c.Theme().Warning)
@@ -224,12 +242,16 @@ func (a *nativeApp) managedSetupDialog(c *ui.Context) {
 	if a.setupMode == 2 {
 		bodyHeight -= 48
 	}
-	ui.Modal(c, &a.setupOpen, func() {
+	a.appModal(c, &a.setupOpen, func() {
 		ui.Column(c).Width(640).MaxWidthPercent(100).Gap(18).Children(func() {
-			ui.Text(c, a.t("Set up %s", a.agentLabel(p.Agent))).FontSize(19).FontWeight(600)
+			a.agentDialogTitle(c, p.Agent, a.t("Set up %s", a.agentLabel(p.Agent)))
 			ui.Segmented(c, &a.setupMode, a.t("Agent prompt"), a.t("Manual configuration"), a.t("Direct configuration")).FillEqually().Label(a.t("Setup method"))
 			if a.setupMode == 2 {
-				ui.Checkbox(c, &a.setupAdvanced, a.t("Advanced: individual events")).FontSize(12)
+				if a.prefs.Skin == defaultSkin {
+					a.settingSwitch(c, "Advanced: individual events", &a.setupAdvanced)
+				} else {
+					ui.Checkbox(c, &a.setupAdvanced, a.t("Advanced: individual events")).FontSize(12)
+				}
 			}
 			ui.Scroll(c).Scrollbars(false).Height(bodyHeight).Children(func() {
 				ui.Column(c).Gap(20).Children(func() {

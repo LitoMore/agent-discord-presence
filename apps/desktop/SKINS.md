@@ -1,6 +1,6 @@
 # Presence skin API v1
 
-The JSON layers define the compact Overview. Agents, Appearance, Summaries and Preferences use a shared expanded panel with five navigation keys. The menu bar uses a two-part device with a status display and session selector. The panel, dialogs and menu bar device inherit the pack’s header color, accent and optional font. No extra artwork is required for v1 packs. The Discord preview keeps its own colors. Skin files stay on the device. The app supplies drag handling, navigation, window actions and error messages. Use the skin switch or press **Cmd+K** (**Ctrl+K** on other desktops) on any skinned page to open the picker. Classic restores the original view.
+The JSON layers define the compact Overview. Agents, Appearance, Summaries and Preferences use a shared expanded panel with five navigation keys. The menu bar uses a two-part device with a status display and session selector. The panel, dialogs and menu bar device inherit the pack’s header color, accent and optional font. No extra artwork is required for v1 packs. The Discord preview keeps its own colors. Skin files stay on the device. The app supplies drag handling, navigation, window actions and error messages. Use the skin switch or press **Cmd+K** (**Ctrl+K** on other desktops) on any skinned page to open the picker. Choose **Default** to return to the compact activity card.
 
 ## Design and preview a skin
 
@@ -18,7 +18,7 @@ The optional Studio example illustrates how to label a switch within your own ar
 
 1. Open **Preferences → Skin folder**. Copy [studio.json](examples/skins/studio.json) into that folder, next to any other skin files.
 2. Click **Reload skins**, choose **Studio** in the picker and open **Overview**. Edit the file and reload to see changes.
-3. To remove it, delete its files and reload. If the selected skin is missing or invalid the app returns to Classic. The folder is scanned at startup and on reload.
+3. To remove it, delete its files and reload. If the selected skin is missing or invalid the app returns to Default. The folder is scanned at startup and on reload.
 
 The app reads regular lowercase `.json` files directly inside the skins folder beside `appearance.json`. Each file can use one optional transparent PNG or still WebP with the same stem. PNG takes priority if both exist. For example, add `studio.png` and change the template's `logo` layer to `image`. Use a unique name for each skin.
 
@@ -31,7 +31,7 @@ Place either or both files next to the manifest and click **Reload skins**. The 
 | `studio.app.png` | A square color icon, ideally 512 × 512 or 1024 × 1024. Leave transparent space around the silhouette. |
 | `studio.menu.png` | A small transparent template. The app uses its alpha channel and fits it to 36 × 36 pixels for an 18-point menu bar item. |
 
-Each optional file must be a regular square PNG up to 1 MiB and 1024 pixels per side. A missing icon falls back to Classic when following this skin. A malformed icon produces a warning and leaves the other icon and skin available. Users can independently select either icon with another window skin in **Preferences → Appearance**. If a pinned icon disappears on reload, that choice returns to **Follow skin**.
+Each optional file must be a regular square PNG up to 1 MiB and 1024 pixels per side. A missing icon falls back to Default when following this skin. A malformed icon produces a warning and leaves the other icon and skin available. Users can independently select either icon with another window skin in **Preferences**. If a pinned icon disappears on reload, that choice returns to **Follow skin**.
 
 ## Agent icon packs
 
@@ -83,7 +83,7 @@ Studio places the macOS controls in the upper left and labels its own switch in 
 }
 ```
 
-`keys` specifies the center of the middle key and the horizontal spacing between keys, with a minimum spacing of 36 units. In order, the keys close the main window, minimize it and toggle full screen. The Dock and menu bar follow the visibility settings in Preferences. `switch` is a box at least 42 units on each side. Pick `bow`, `leaf`, `planet`, `firefly` or `mod` (minimum width 112) for the switch. Keep both areas clear of other controls. The optional font names a local family. Omitting the entire `chrome` object reserves a strip above the design for the default controls. The compact layout uses these coordinates. The expanded panel positions its own keys. Classic retains the system window buttons.
+`keys` specifies the center of the middle key and the horizontal spacing between keys, with a minimum spacing of 36 units. In order, the keys close the main window, minimize it and toggle full screen. The Dock and menu bar follow the visibility settings in Preferences. `switch` is a box at least 42 units on each side. Pick `bow`, `leaf`, `planet`, `firefly` or `mod` (minimum width 112) for the switch. Keep both areas clear of other controls. The optional font names a local family. Omitting the entire `chrome` object reserves a strip above the design for the default controls. The compact layout uses these coordinates. The expanded panel positions its own keys. Default retains the system window buttons.
 
 If you draw your own key faces in a layer, set `keyInk` to a `#RRGGBB` color. The app draws the three symbols over your artwork and handles input in a 30-unit circle at each center. Omit `keyInk` for complete buttons. Use `"motif": "art"` for a skin switch painted directly into a layer. The app adds a hover highlight and tooltip to the rounded `switch` area. Place these controls on opaque artwork so they can receive clicks on macOS.
 

@@ -218,14 +218,6 @@ func (a *nativeApp) skinBadge(c *ui.Context, size float32) {
 	ui.Image(c, a.selectedIcon(appIcon).preview).Size(size, size).Fit(ui.Contain)
 }
 
-func (a *nativeApp) panelMark(c *ui.Context, id string, size float32, selected bool) {
-	if a.validSkin(a.prefs.Skin) == classicSkin && a.markChoice(id) == "" {
-		a.agentIcon(c, id, size)
-		return
-	}
-	a.sessionMark(c, id, size*.85, c.Theme().Accent, selected, c.Theme().Dark)
-}
-
 // Each physical display has its own aspect ratio. Keep both the navigation
 // keys and the save row stationary when the editor or the preview scrolls.
 func (a *nativeApp) panelDisplay(c *ui.Context, r ui.Rect) {

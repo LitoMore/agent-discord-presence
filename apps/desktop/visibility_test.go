@@ -19,7 +19,7 @@ func TestWindowIconDefaults(t *testing.T) {
 	if a.prefs.WindowOpen != (iconVisibility{Dock: true, MenuBar: true}) || a.prefs.WindowClosed != (iconVisibility{MenuBar: true}) {
 		t.Fatal("unexpected visibility for existing preferences", a.prefs)
 	}
-	if a.iconName(appIcon) != orbitSkin || a.iconName(menuIcon) != classicSkin {
+	if a.iconName(appIcon) != orbitSkin || a.iconName(menuIcon) != defaultSkin {
 		t.Fatal("lost icon selections", a.prefs)
 	}
 }
@@ -28,7 +28,7 @@ func TestWindowIconPreferences(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("macOS icon visibility")
 	}
-	for _, name := range []string{pagerSkin, classicSkin} {
+	for _, name := range []string{pagerSkin, defaultSkin} {
 		t.Run(name, func(t *testing.T) {
 			a := skinFixture(name)
 			a.prefsPath = filepath.Join(t.TempDir(), "appearance.json")

@@ -57,7 +57,7 @@ func (in *skinInput) reset(w *mygo.Window) {
 }
 
 func (a *nativeApp) modalOpen() bool {
-	return a.markPickerOpen || a.toolsOpen || a.sessionsOpen || a.setupOpen || a.removalOpen || a.pluginSourceOpen || a.pluginConfirm != ""
+	return a.profileOpen || a.markPickerOpen || a.toolsOpen || a.sessionsOpen || a.setupOpen || a.removalOpen || a.pluginSourceOpen || a.pluginConfirm != ""
 }
 
 func (a *nativeApp) beginShape(w, h float32, pack *skinPack, bar ui.TitleBar) {

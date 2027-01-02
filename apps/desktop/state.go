@@ -197,6 +197,7 @@ type nativeApp struct {
 	skinImage                           *cutout
 	input, trayInput                    skinInput
 	toolsOpen, sessionsOpen             bool
+	profileOpen                         bool
 	nativeButtonsHidden                 bool
 	skinMarks                           map[markKey]*ui.Bitmap
 	agentPacks                          map[string]agentPack
@@ -272,7 +273,7 @@ func (a *nativeApp) loadInitialPreferences() {
 		a.prefsPath = filepath.Join(dir, "appearance.json")
 	}
 	a.loadPreferences()
-	if skin := os.Getenv("ADP_DESKTOP_SKIN"); skin != "" && a.validSkin(skin) == skin {
+	if skin := currentSkinName(os.Getenv("ADP_DESKTOP_SKIN")); skin != "" && a.validSkin(skin) == skin {
 		a.prefs.Skin = skin
 	}
 }
@@ -533,10 +534,14 @@ func (a *nativeApp) loadPreferences() {
 	if a.prefs.PreviewTheme != "Light" {
 		a.prefs.PreviewTheme = "Dark"
 	}
-	if a.prefs.Skin == "" {
-		a.prefs.Skin = defaultSkin
+	// Keep independently pinned icons pinned when upgrading from Classic.
+	a.prefs.Skin = a.validSkin(currentSkinName(a.prefs.Skin))
+	a.prefs.AppIcon = currentSkinName(a.prefs.AppIcon)
+	a.prefs.MenuBarIcon = currentSkinName(a.prefs.MenuBarIcon)
+	a.prefs.AgentIconPack = currentSkinName(a.prefs.AgentIconPack)
+	for id, name := range a.prefs.AgentIcons {
+		a.prefs.AgentIcons[id] = currentSkinName(name)
 	}
-	a.prefs.Skin = a.validSkin(a.prefs.Skin)
 	a.validateIcons()
 }
 func (a *nativeApp) savePreferences() {

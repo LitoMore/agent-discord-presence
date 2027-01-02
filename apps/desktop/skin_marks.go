@@ -76,7 +76,7 @@ func (a *nativeApp) drawMark(c *ui.Context, key, id string, d float32, ink ui.Co
 	switch {
 	case custom != nil:
 		art = custom
-	case pack == classicSkin && brandArt[id].Light != nil:
+	case pack == defaultSkin && brandArt[id].Light != nil:
 		art = brandArt[id].Light
 		if dark {
 			art = brandArt[id].Dark

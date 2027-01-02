@@ -38,20 +38,18 @@ func TestPresenceSkinPreview(t *testing.T) {
 		t.Fatalf("cannot render %s: %s", name, a.skinWarning)
 	}
 
-	device, panel := windowSizeFor(name), windowSizeFor(classicSkin)
+	device := windowSizeFor(name)
 	w, h := a.traySize()
 	for _, lang := range []struct{ code, label string }{{"en", languageEnglish}, {"zh", languageChinese}} {
 		a.prefs.Language = lang.label
-		save := func(page string, width, height int) {
-			a.openPage(page)
-			saveTestImage(t, ui.NewTester(a.view, width, height), lang.code+"-"+page+".png")
-		}
 		a.openPage("Overview")
 		saveTestImage(t, ui.NewTester(a.view, device.width, device.height), lang.code+"-overview.png")
 		saveTestImage(t, ui.NewTester(a.view, device.minWidth, device.minHeight), lang.code+"-minimum.png")
 		saveTestImage(t, ui.NewTester(a.trayView, w, h), lang.code+"-tray.png")
 		for _, page := range panelPages[1:] {
-			save(page, panel.width, panel.height)
+			a.openPage(page)
+			panel := windowSizeFor(a.windowMode())
+			saveTestImage(t, ui.NewTester(a.view, panel.width, panel.height), lang.code+"-"+page+".png")
 		}
 	}
 }

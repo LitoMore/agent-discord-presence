@@ -10,9 +10,9 @@ import (
 )
 
 const (
-	classicSkin = "Classic"
+	defaultSkin = "Default"
+	legacySkin  = "Classic"
 	pagerSkin   = "Pocket pager"
-	defaultSkin = pagerSkin
 	laserSkin   = "Laser pop"
 	canopySkin  = "Canopy FM"
 	orbitSkin   = "Orbital radio"
@@ -20,15 +20,22 @@ const (
 	litoSkin    = "LitoMore Live"
 )
 
-var skins = []string{classicSkin, pagerSkin, laserSkin, canopySkin, orbitSkin, signalSkin, litoSkin}
+var skins = []string{defaultSkin, pagerSkin, laserSkin, canopySkin, orbitSkin, signalSkin, litoSkin}
 
 // Skins only change the local controls. Never substitute skin art for an
 // activity asset or make a service request when the user changes skins.
+func currentSkinName(name string) string {
+	if name == legacySkin {
+		return defaultSkin
+	}
+	return name
+}
+
 func (a *nativeApp) validSkin(name string) string {
 	if slices.Contains(skins, name) || a.userSkins[name] != nil {
 		return name
 	}
-	return classicSkin
+	return defaultSkin
 }
 
 var orbitArt = sync.OnceValue(func() *cutout { return mustCutout("skins/orbit.webp") })
@@ -41,7 +48,7 @@ func (a *nativeApp) applySkin() {
 	img, err := a.loadSkinImage(a.prefs.Skin)
 	if err != nil {
 		a.skinWarning = err.Error()
-		a.prefs.Skin = classicSkin
+		a.prefs.Skin = defaultSkin
 	}
 	a.skinImage = img
 	a.retireStaleTray()
@@ -53,15 +60,24 @@ func (a *nativeApp) applySkin() {
 	a.syncIcons()
 	a.resizeForSkin()
 	if w := a.bridge.main; w != nil {
-		syncSkinWindowAppearance(w, a.validSkin(a.prefs.Skin) != classicSkin)
+		syncSkinWindowAppearance(w, a.validSkin(a.prefs.Skin) != defaultSkin)
 	}
 }
 
 func (a *nativeApp) skinPicker(c *ui.Context) {
 	skin := a.validSkin(a.prefs.Skin)
 	names := append(slices.Clone(skins), slices.Sorted(maps.Keys(a.userSkins))...)
-	picker := a.selectValue(c.Key("skin-picker"), &skin, names).MaxWidth(187)
-	if picker.Label(a.t("Window skin")).Tooltip(a.t("Window skin")).Changed() {
+	var caption ui.Element
+	if a.prefs.Skin == defaultSkin {
+		caption = ui.Text(c, a.t("Window skin")).FontSize(12).FontWeight(550)
+	}
+	picker := a.selectValue(c.Key("skin-picker"), &skin, names).MaxWidth(187).Tooltip(a.t("Window skin"))
+	if a.prefs.Skin == defaultSkin {
+		picker.LabelledBy(caption)
+	} else {
+		picker.Label(a.t("Window skin"))
+	}
+	if picker.Changed() {
 		a.prefs.Skin = skin
 		a.applySkin()
 		a.savePreferences()

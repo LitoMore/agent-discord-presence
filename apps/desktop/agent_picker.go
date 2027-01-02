@@ -12,7 +12,7 @@ func (a *nativeApp) packLabel(key string) string {
 	switch key {
 	case "":
 		return a.t("Follow skin")
-	case classicSkin:
+	case defaultSkin:
 		return a.t("Original icons")
 	}
 	if stem, ok := strings.CutPrefix(key, "file:"); ok {
@@ -54,7 +54,7 @@ func (a *nativeApp) agentIconDialog(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	ui.Modal(c.Key("agent-icons"), &a.markPickerOpen, func() {
+	a.appModal(c.Key("agent-icons"), &a.markPickerOpen, func() {
 		ui.Column(c).Width(490).MaxWidthPercent(100).Gap(12).Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
 				ui.Text(c, a.t("Agent icon pack")).Grow(1).FontSize(18).FontWeight(680)

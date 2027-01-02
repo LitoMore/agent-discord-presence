@@ -98,7 +98,7 @@ func TestSkinPanelSwitchKeepsDraft(t *testing.T) {
 	tt := ui.NewTester(a.view, 1120, 820)
 	draft := a.edit
 	draft.Name, draft.Dirty = "My draft", true
-	for _, name := range []string{orbitSkin, litoSkin, pack.Name, classicSkin} {
+	for _, name := range []string{orbitSkin, litoSkin, pack.Name, defaultSkin} {
 		tt.Key(ui.Cmd, ui.KeyK)
 		if !a.toolsOpen {
 			t.Fatal("picker shortcut")
@@ -110,7 +110,7 @@ func TestSkinPanelSwitchKeepsDraft(t *testing.T) {
 		if a.prefs.Skin != name || a.page != "Appearance" || a.edit != draft || !tt.HasText("My draft") {
 			t.Fatalf("lost draft switching to %s", name)
 		}
-		if windowChrome.inputRegions && (a.input.rects == nil) != (name == classicSkin) {
+		if windowChrome.inputRegions && (a.input.rects == nil) != (name == defaultSkin) {
 			t.Fatal("wrong input shape for", name)
 		}
 	}

@@ -17,9 +17,9 @@ func TestIconArtwork(t *testing.T) {
 		for _, kind := range []iconKind{appIcon, menuIcon} {
 			art := builtInIcons[name][kind]()
 			data := art.png()
-			if kind == appIcon && name == classicSkin {
+			if kind == appIcon && name == defaultSkin {
 				if data != nil {
-					t.Fatal("Classic must restore the original application icon")
+					t.Fatal("Default must restore the original application icon")
 				}
 				continue
 			}
@@ -108,15 +108,15 @@ func TestIndependentIconPreferences(t *testing.T) {
 	// Freeze the current style by turning off following, even when it
 	// matches the skin. The other icon continues to follow the skin.
 	click(a.t("Follow skin for %s", a.t("App icon")))
-	chooseOption(t, tt, a.t("Window skin"), a.t(classicSkin))
-	check(orbitSkin, classicSkin, [2]int{3, 4})
-	pick(appIcon, classicSkin)
-	check(classicSkin, classicSkin, [2]int{4, 4})
-	if a.prefs.AppIcon != classicSkin || a.prefs.MenuBarIcon != "" {
+	chooseOption(t, tt, a.t("Window skin"), a.t(defaultSkin))
+	check(orbitSkin, defaultSkin, [2]int{3, 4})
+	pick(appIcon, defaultSkin)
+	check(defaultSkin, defaultSkin, [2]int{4, 4})
+	if a.prefs.AppIcon != defaultSkin || a.prefs.MenuBarIcon != "" {
 		t.Fatal(a.prefs)
 	}
 	pick(appIcon, litoSkin)
-	check(litoSkin, classicSkin, [2]int{5, 4})
+	check(litoSkin, defaultSkin, [2]int{5, 4})
 	pick(menuIcon, litoSkin)
 	check(litoSkin, litoSkin, [2]int{5, 5})
 }
@@ -158,7 +158,7 @@ func TestPackIconsAndFallback(t *testing.T) {
 		t.Fatal("invalid sidecar disabled pack or retained a stale choice")
 	}
 	a.prefs.Skin = "Studio"
-	if a.iconName(menuIcon) != classicSkin || a.iconName(appIcon) != "Studio" {
+	if a.iconName(menuIcon) != defaultSkin || a.iconName(appIcon) != "Studio" {
 		t.Fatal("expected per-icon fallback")
 	}
 }

@@ -10,13 +10,13 @@ import (
 func TestSkinWindowPlacement(t *testing.T) {
 	work := mygo.Rectangle{X: -1440, Y: 30, Width: 1440, Height: 850}
 	device := mygo.Rectangle{X: -480, Y: 35, Width: 460, Height: 316}
-	expanded := windowSizeFor(classicSkin).centered(device, work)
+	expanded := windowSizeFor(expandedMode).centered(device, work)
 	if expanded.X+expanded.Width != 0 || expanded.Y != work.Y {
 		t.Fatal(expanded)
 	}
 	a := skinFixture(pagerSkin)
 	a.openPage("Preferences")
-	if a.windowMode() != classicSkin {
+	if a.windowMode() != expandedMode {
 		t.Fatal("settings stayed compact")
 	}
 	a.openPage("Overview")

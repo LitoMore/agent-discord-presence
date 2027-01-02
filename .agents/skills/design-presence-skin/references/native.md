@@ -6,11 +6,11 @@ Work in `apps/desktop`. Start with the nearest interaction model. Pocket pager h
 
 | Surface | Implementation |
 | --- | --- |
-| Picker and Overview | Register a stable name in `skins.go`, keep Classic first and route `skinView` to the compact view. Check `skin_controls.go` and `locale.go` for the picker, labels and translations. |
-| Physical size | Choose default and minimum sizes in `skin_size.go`. Compact devices remember separate sizes. Expand into the shared editor size and restore the device when returning to Overview. Account for the non-macOS title area. |
+| Picker and Overview | Register a stable name in `skins.go`, keep Default first and route `skinView` to the compact view. Default uses `skin_default.go` and standard window controls. Check `skin_controls.go` and `locale.go` for the picker, labels and translations. |
+| Physical size | Choose default and minimum sizes in `skin_size.go`. Compact devices remember separate sizes. Illustrated devices share an editor size. Default remembers its own settings window size. Restore the device when returning to Overview. Account for the non-macOS title area. |
 | Live controls | Use `skin_hardware.go` for mounting and key faces, `skin_chrome.go` for window actions, and `skin_switch.go` or a dedicated embedded key for the picker. Check `skin_marks.go` and `skin_symbols.go` for font, agent silhouettes and controls. Preserve Cmd/Ctrl+K. |
-| Expanded panel | Set the palette and explicit light/dark behavior in `skin_panel.go`. Map the display and navigation keys in `panelFrames` or use the drawn console. Follow `panelPages` order. Keep the shared scrollable editors, fixed save actions and dialogs functional. |
-| Quick panel | In `skin_tray.go`, choose `traySize`, the shell, display and key geometry. Keep session pinning, resume auto, open main and start/stop reachable. Test with both short and overflowing lists. |
+| Expanded panel | Default uses `skin_default_panel.go` with horizontal tabs, fixed actions and a separate profile sheet. For illustrated devices, set the palette and explicit light/dark behavior in `skin_panel.go`. Map the display and navigation keys in `panelFrames` or use the drawn console. Follow `panelPages` order. Keep the shared scrollable editors, fixed save actions and dialogs functional. |
+| Quick panel | Default shares its activity and session rows with Overview in `skin_default.go`. For devices in `skin_tray.go`, choose `traySize`, the shell, display and key geometry. Keep session pinning, resume auto, open main and start/stop reachable. Test with both short and overflowing lists. |
 | Icons | Register `builtInIcons` in `skin_icons.go`. The color app icon and monochrome menu template can each follow the skin or stay pinned independently. The popup follows the window skin. |
 | Agent icons | Design the treatment in `skin_marks.go`. Route local marks through `sessionMark` with the selection state and actual background. Respect the per-agent and pack choices in `agent_packs.go`. Keep the Discord profile card on its original artwork. |
 

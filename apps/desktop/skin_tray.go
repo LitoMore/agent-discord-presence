@@ -11,8 +11,8 @@ import (
 // current page and modal state of the main window.
 func (a *nativeApp) traySize() (int, int) {
 	name := a.validSkin(a.prefs.Skin)
-	if name == classicSkin {
-		return 400, 550
+	if name == defaultSkin {
+		return 376, 446
 	}
 	if _, ok := trayFrames[name]; ok {
 		return 360, 540

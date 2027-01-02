@@ -181,7 +181,7 @@ func TestAgentIconImport(t *testing.T) {
 }
 
 func TestAgentIconBadImport(t *testing.T) {
-	a := skinFixture(classicSkin)
+	a := skinFixture(defaultSkin)
 	a.prefsPath = filepath.Join(t.TempDir(), "appearance.json")
 	source := t.TempDir()
 	file := filepath.Join(source, "codex.png")

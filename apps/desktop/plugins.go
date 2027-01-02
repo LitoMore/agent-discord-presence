@@ -46,7 +46,7 @@ func (a *nativeApp) openPluginInstaller() {
 	}
 }
 func (a *nativeApp) pluginInstallDialog(c *ui.Context) {
-	ui.Modal(c, &a.pluginSourceOpen, func() {
+	a.appModal(c, &a.pluginSourceOpen, func() {
 		ui.Column(c.Key("github-plugin-source")).Width(520).MaxWidthPercent(100).Gap(14).Children(func() {
 			title := "Install from GitHub or npm…"
 			if a.pluginSourceUpdating {
@@ -227,9 +227,9 @@ func (a *nativeApp) pluginRemovalDialog(c *ui.Context) {
 		return
 	}
 	open := true
-	if ui.Modal(c, &open, func() {
+	if a.appModal(c, &open, func() {
 		ui.Column(c).Width(440).MaxWidthPercent(100).Gap(14).Children(func() {
-			ui.Text(c, a.t("Remove %s plugin?", a.agentLabel(id))).FontSize(19).FontWeight(600)
+			a.agentDialogTitle(c, id, a.t("Remove %s plugin?", a.agentLabel(id)))
 			muted(c, a.t("Your settings and Agent-side files will be kept."))
 			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
 				ui.Button(c, a.t("Cancel")).OnClick(func() { a.pluginConfirm = "" })

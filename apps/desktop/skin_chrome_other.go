@@ -16,4 +16,4 @@ type nativeFrameCache struct{}
 func (*nativeFrameCache) frameFor(*mygo.Window, shapeKey) nativeFrame { return nativeFrame{} }
 func observeNativeInputFrame(*mygo.Window, *skinInput)                {}
 
-func classicCaptionTopInset(*mygo.Window) float32 { return 0 }
+func defaultCaptionTopInset(*mygo.Window) float32 { return 0 }

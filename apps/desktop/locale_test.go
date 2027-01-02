@@ -33,11 +33,11 @@ func TestLanguageSwitchPersistsAndUpdatesViews(t *testing.T) {
 		{Text: "Connected to the local service", At: time.Now()},
 		{Agent: "codex", State: "working", At: time.Now()},
 	}
-	a.notice = "Settings reset."
 	tt := ui.NewTester(a.view, 1120, 820)
 	if err := tt.Click("Preferences"); err != nil {
 		t.Fatal(err)
 	}
+	a.notice = "Settings reset."
 	chooseOption(t, tt, "Interface language", "简体中文")
 	if a.prefs.Language != languageChinese || a.page != "Preferences" || !tt.HasText("偏好设置") || !tt.HasText("跟随系统") || !tt.HasText("设置已重置。") {
 		t.Fatalf("language switch did not update the current view: %+v", a.prefs)
@@ -50,10 +50,13 @@ func TestLanguageSwitchPersistsAndUpdatesViews(t *testing.T) {
 	if !reflect.DeepEqual(restored.prefs, a.prefs) {
 		t.Fatalf("preferences were not restored: got %+v, want %+v", restored.prefs, a.prefs)
 	}
+	if !tt.HasText("已连接本地服务") || !tt.HasText("Codex · 工作中") {
+		t.Fatal("events did not render in Preferences")
+	}
 	if err := tt.Click("概览"); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.HasText("已连接本地服务") || !tt.HasText("Codex · 工作中") || !tt.HasText("Designing the desktop app") {
+	if !tt.HasText("Designing the desktop app") {
 		t.Fatal("existing events or session content did not render correctly after switching")
 	}
 	saveTestImage(t, tt, "native-overview-zh.png")

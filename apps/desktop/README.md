@@ -4,13 +4,17 @@ The desktop app uses MyGo 0.9.0's native Go UI toolkit. Both the main window and
 
 ## Window skins
 
-Pocket pager is the default when no skin has been selected. Existing selections, including Classic, are preserved. Each of the six built-in designs has a compact Overview and a matching expanded panel for Agents, Appearance, Summaries and Preferences. Click **Skins** or press **Cmd+K** on macOS (**Ctrl+K** on other desktops) to open the picker from any skinned page. The gold leaf on Canopy FM and the planet on Orbital radio also open it.
+**Default** opens a compact card with the current agent, task, elapsed time and Discord status. It replaces Classic and is the initial skin for new users. Existing skin choices are preserved. Saved Classic window and icon choices now use Default.
 
-Choose a page in the picker to expand the device. Switch pages with the five keys on its shell. **Overview** returns to the compact size and position. Resizing the editor leaves the compact device size alone. On macOS, drag the visible shell to move it and click through cutouts to the desktop.
+Click the session count to browse. Select a row, then **Pin session** to change what Discord shows. **Resume auto** follows the most recently active working session. The power button starts or stops the local service. Open the gear for **Preferences**, including recent events under the service settings.
 
-**LitoMore Live** pairs the [pixel streamer](https://github.com/litomore-live/assets/tree/main/characters/pixel-streamer) with a cat-ear sharing button. **LIVE** and **OFF** track the local service. The display below the character shows the Discord connection and current activity. The matching Dock and menu bar icons are available separately in **Preferences → Appearance**.
+Click **Skins** or press **Cmd+K** on macOS (**Ctrl+K** on other desktops) to choose a skin or open Agents, Appearance, Summaries or Preferences. In Default, all four pages share a tab bar and keep the service controls in the header. Appearance shows a live draft. Select **Discord preview** for the full profile card. Save and reset stay at the bottom of Appearance and Summaries as you scroll. **Overview** restores the compact window's size and position. Resizing the editor leaves the compact window alone.
 
-Each built-in skin has a matching menu bar device. Click a session to pin it and **Resume auto** to follow activity again. The two hardware keys open the main window and start or stop the service. On macOS, the spaces around the device and between its parts pass clicks through. Classic keeps the standard quick panel. Dialogs use the selected palette. **Skin default** follows the artwork. Select **Light** or **Dark** to override the panel lighting. The Discord preview has its own light and dark controls. See [the skin API and examples](SKINS.md) to build a custom layout with JSON and optional PNG or WebP artwork.
+The six other built-in designs use device controls for navigation. The gold leaf on Canopy FM and the planet on Orbital radio also open the picker. On macOS, drag the visible shell to move it and click through cutouts to the desktop.
+
+**LitoMore Live** pairs the [pixel streamer](https://github.com/litomore-live/assets/tree/main/characters/pixel-streamer) with a cat-ear sharing button. **LIVE** and **OFF** track the local service. The display below the character shows the Discord connection and current activity. The matching Dock and menu bar icons are available separately in **Preferences**.
+
+The Default menu bar panel shows the current activity above the session list. Click a session to pin it and **Resume auto** to follow activity again. Use the bottom row to open the main window or start and stop the service. Other built-in skins put these actions on hardware keys. On macOS, the spaces around the device and between its parts pass clicks through. Dialogs use the selected palette. **Skin default** follows the artwork. Select **Light** or **Dark** to override the panel lighting. The Discord preview has its own light and dark controls. See [the skin API and examples](SKINS.md) to build a custom layout with JSON and optional PNG or WebP artwork.
 
 Set `ADP_DESKTOP_SKIN` to a skin name (for example, `Pocket pager`) to override the initial selection at launch. Starting the app this way does not write preferences. Saving appearance settings persists the current selection.
 
@@ -38,7 +42,7 @@ Antigravity offers work status and optional tool activity. It [uses native hooks
 
 Harness selection saves a policy next to the Presence configuration; install/update and reload the plugin through Harness separately. Full Harness removal still uses its plugin manager, while partial removal disables optional policy events. The dialog explains this distinction and does not claim the plugin is installed merely because a policy exists.
 
-**Preferences → Language → Interface language** switches the desktop interface between **English** and **简体中文** immediately, including the tray panel and menu. English is the default. Setup prompts follow the selected interface language. The selection is remembered across restarts and does not change generated summaries or published Discord activity.
+**Preferences → Interface language** switches the desktop interface between **English** and **简体中文** immediately, including the tray panel and menu. English is the default. Setup prompts follow the selected interface language. The selection is remembered across restarts and does not change generated summaries or published Discord activity.
 
 On macOS, use **Preferences** to choose which icons appear **While window is open** and **After closing window**. By default, both the Dock and menu bar icons appear while the main window is open. Closing it leaves only the menu bar icon. Minimizing keeps the open-window settings. If both icons are hidden, launch Presence again from Finder or Spotlight to reopen the main window.
 
@@ -56,7 +60,7 @@ cd ../..
 npm run desktop:build
 ```
 
-In **Preferences → Appearance**, the **App icon** and **Menu bar icon** each have a **Follow skin** checkbox. Both follow the window skin by default. Click any icon to pin it independently, or clear the checkbox to keep the current choice. Check it again to resume following. These choices survive restarts. Changing the menu bar symbol leaves the quick panel on the window skin.
+In **Preferences**, the **App icon** and **Menu bar icon** each have a **Follow skin** checkbox. Both follow the window skin by default. Click any icon to pin it independently, or clear the checkbox to keep the current choice. Check it again to resume following. These choices survive restarts. Changing the menu bar symbol leaves the quick panel on the window skin.
 
 Under **Agent icons**, choose a complete set or switch **Apply to** to one agent to mix styles. Import a PNG for one agent or a [folder of agent icons](SKINS.md#agent-icon-packs) for a reusable set. The default follows the window skin.
 
@@ -96,9 +100,10 @@ apps/desktop/
   visibility.go            Dock and menu bar visibility, tray actions
   bridge.go                Serialized, bounded bridge to the Node worker
   state.go                 Native application model, commands, and image cache
-  view.go                  Main window, native forms, dialogs, and tray panel
+  view.go                  Main window, shared forms and dialogs
+  skin_default.go          Default card, session chooser and menu bar panel
+  skin_default_panel.go    Default navigation, settings pages and profile preview
   mygo.json                Native app configuration and packaged resources
-prototypes/                Original interface exploration
 ```
 
 The backend remains the source of truth. Settings save only on request, invalid configuration files remain untouched, and reset actions preserve unrelated settings. Forms support global and individual agent scopes. The live preview shows the daemon's rendered activity; unsaved appearance changes render locally and are labeled as a preview.
@@ -109,7 +114,7 @@ Discord supplies the account name and avatar through its existing RPC handshake,
 
 ## External Agent plugins
 
-Optional packages are installed through **Agents → Install local plugin…** and
+Optional packages are installed through **Agents → Add from disk** in Default or **Agents → Install local plugin…** in device skins and
 managed in the same list as core integrations. External packages are distributed
 separately and are not registered by default or copied into the desktop bundle.
 Core agents, including Pi, retain their built-in integrations. The **⋯**
